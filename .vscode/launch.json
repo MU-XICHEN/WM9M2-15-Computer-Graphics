@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Computer Graphics (Debug x64)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/x64/Debug/WM9M2-15 Computer Graphics.exe",
+            "cwd": "${workspaceFolder}/WM9M2-15 Computer Graphics",
+            "console": "integratedTerminal",
+            "preLaunchTask": "MSBuild: Debug x64"
+        }
+    ]
+}

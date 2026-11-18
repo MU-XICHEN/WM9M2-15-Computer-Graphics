@@ -1,0 +1,15 @@
+{
+    "configurations": [
+        {
+            "name": "MSVC Debug x64",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+            "compilerArgs": ["/permissive-", "/MDd"],
+            "intelliSenseMode": "windows-msvc-x64",
+            "windowsSdkVersion": "10.0.26100.0",
+            "cppStandard": "c++20",
+            "includePath": ["${workspaceFolder}/WM9M2-15 Computer Graphics"],
+            "defines": ["_DEBUG", "_CONSOLE", "UNICODE", "_UNICODE"]
+        }
+    ],
+    "version": 4
+}
