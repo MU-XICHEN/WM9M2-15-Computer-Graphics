@@ -16,6 +16,7 @@ namespace GE::practices
         std::vector<Vec4> &vertexList);
     void renderGEMVertices(GamesEngineeringBase::Window &canvas,
                            const Screen &screen,
+                           float dt,
                            const std::vector<GEMLoader::GEMMesh> &meshes,
                            const std::vector<Vec4> &vertexList);
 }

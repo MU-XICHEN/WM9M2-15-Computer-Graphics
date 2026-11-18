@@ -1,8 +1,12 @@
+#include <cmath>
 #include "practices/RenderGEM.h"
 #include "GEMLoader.h"
 #include "GamesEngineeringBase.h"
 #include "Screen.h"
 #include "GE_Math.h"
+
+const float radius = 0.5;
+float rotateTime = 0.0f;
 
 namespace GE::practices
 {
@@ -27,16 +31,15 @@ namespace GE::practices
 
     void renderGEMVertices(GamesEngineeringBase::Window &canvas,
                            const Screen &screen,
+                           float dt,
                            const std::vector<GEMLoader::GEMMesh> &meshes,
                            const std::vector<Vec4> &vtList)
     {
-        // create zbuffer
-        int zbufferSize = canvas.getWidth() * canvas.getHeight();
-        // Initialize all depth values to 1, the farthest depth.
-        std::vector zbuffer(zbufferSize, 1);
+        // calculate camera position
+        rotateTime += dt;
+        Vec4 from = Vec4(radius * std::cos(rotateTime), 0.1f, radius * std::sinf(rotateTime), 1);
 
         // create lookat matrix
-        Vec4 from{0.7f, 0.1f, 0.0f, 1.0f};
         Vec4 to{0.0f, 0.1f, 0.0f, 1.0f};
         Vec4 up{0.0f, 1.0f, 0.0f, 1.0f};
 
@@ -54,17 +57,30 @@ namespace GE::practices
         const int triCount = vtListCpy.size() / 3;
         for (size_t i = 0; i < triCount; i++)
         {
-            Triangle tri;
+
             unsigned int baseIndex = i * 3;
 
-            tri.v0 = vtListCpy[baseIndex];
-            tri.v1 = vtListCpy[baseIndex + 1];
-            tri.v2 = vtListCpy[baseIndex + 2];
+            auto v0 = vtListCpy[baseIndex];
+            auto v1 = vtListCpy[baseIndex + 1];
+            auto v2 = vtListCpy[baseIndex + 2];
+
+            // check whether this triangle face to camera.
+            const Vec4 triDir = Cross(v1 - v0, v2 - v0);
+            const Vec4 toCamera(-v0.x, -v0.y, -v0.z, 0.0f); // the camera is now at the origin.
+            const float facing = Dot(triDir, toCamera);
+
+            if (facing < 0)
+                continue;
+
+            Triangle tri;
+            tri.v0 = v0;
+            tri.v1 = v1;
+            tri.v2 = v2;
 
             triList.push_back(tri);
         }
 
-        // projection
+        // projection matrix
         Matrix projection = Matrix::createProjectiveMatrix(
             std::numbers::pi_v<float> / 4.0f,                                     // 45 degrees in radians
             static_cast<float>(screen.width) / static_cast<float>(screen.height), // aspect ratio
@@ -74,22 +90,12 @@ namespace GE::practices
 
         for (size_t i = 0; i < triList.size(); i++)
         {
+            // apply projection matrix
             Triangle &tri = triList[i];
-            const Vec4 triDir = Cross(tri.v1 - tri.v0, tri.v2 - tri.v0);
-            const Vec4 toCamera(-tri.v0.x, -tri.v0.y, -tri.v0.z, 0.0f); // the camera is now at the origin.
-            const float facing = Dot(triDir, toCamera);
-
-            if (facing < 0)
-                continue;
-
-            // apply projection matrix to triangle vertices
             tri.v0 = screen.ndcToScreen(projection.mul(tri.v0).project());
             tri.v1 = screen.ndcToScreen(projection.mul(tri.v1).project());
             tri.v2 = screen.ndcToScreen(projection.mul(tri.v2).project());
 
-            // divide by w and transform to screen space
-
-            // check zbuffer
             Vec4 tr, bl;
             screen.findBounds(tri.v0, tri.v1, tri.v2, tr, bl);
 
@@ -101,6 +107,8 @@ namespace GE::practices
                     Vec4 bary = tri.baryCoords(p);
                     if (bary.x >= 0 && bary.y >= 0 && bary.z >= 0)
                     {
+                        // todo: Perspective Correct Interpolation.
+                        // todo: Diffuse light calculation.
                         // interpolate color.
                         canvas.draw(x, y, bary.x * 255, bary.y * 255, bary.z * 255);
                     }
