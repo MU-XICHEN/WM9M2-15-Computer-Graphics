@@ -246,6 +246,13 @@ public:
     friend Vec4 operator*(float val, const Vec4 &vec) { return vec * val; }
 
     float Dot(const Vec4 &vec) const { return x * vec.x + y * vec.y + z * vec.z + w * vec.w; }
+    Vec4 Cross(const Vec4 &vec) const
+    {
+        return Vec4(vec.v[1] * v[2] - vec.v[2] * v[1],
+                    vec.v[2] * v[0] - vec.v[0] * v[2],
+                    vec.v[0] * v[1] - vec.v[1] * v[0],
+                    0.0f);
+    }
     float lengthSquared() const { return Dot(*this); }
     float length() const { return sqrtf(lengthSquared()); }
 
@@ -290,6 +297,7 @@ public:
 };
 
 inline float Dot(const Vec4 &v1, const Vec4 &v2) { return v1.Dot(v2); }
+inline Vec4 Cross(const Vec4 &v1, const Vec4 &v2) { return v2.Cross(v1); }
 
 inline Vec4 Min(const Vec4 &v1, const Vec4 &v2)
 {
@@ -423,7 +431,26 @@ public:
                       0, 0, 0, 1);
     }
 
-    // todo: LookAt Matrix
+    /**
+     * Implementation Details Using x_cam as an Example.
+     * x_cam
+     * = right · (to - from)
+     * = right · to - right · from
+     * = (right.x * to.x + right.y * to.y + right.z * to.z)
+     *   - (right.x * from.x + right.y * from.y + right.z * from.z)
+     */
+    static Matrix lookAt(const Vec4 &from, const Vec4 &to, const Vec4 &up)
+    {
+        Vec4 dir = (to - from).normalize();
+        Vec4 right = Cross(up, dir).normalize();
+        Vec4 up1 = Cross(dir, right);
+
+        return Matrix(
+            right.x, right.y, right.z, -Dot(from, right),
+            up1.x, up1.y, up1.z, -Dot(from, up1),
+            dir.x, dir.y, dir.z, -Dot(from, dir),
+            0, 0, 0, 1);
+    }
 
     // PDF p. 41.
     Vec4 mul(const Vec4 &v) const

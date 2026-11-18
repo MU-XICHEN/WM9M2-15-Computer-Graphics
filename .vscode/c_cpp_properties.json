@@ -2,7 +2,7 @@
     "configurations": [
         {
             "name": "MSVC Debug x64",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MDd"
@@ -31,7 +31,7 @@
         },
         {
             "name": "MSVC Release x64",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MD"
@@ -60,7 +60,7 @@
         },
         {
             "name": "MSVC Debug Win32",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x86/cl.exe",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x86/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MDd"
@@ -90,7 +90,7 @@
         },
         {
             "name": "MSVC Release Win32",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x86/cl.exe",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x86/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MD"
