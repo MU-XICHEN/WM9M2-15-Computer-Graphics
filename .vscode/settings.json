@@ -1,0 +1,15 @@
+{
+    "C_Cpp.intelliSenseEngine": "default",
+    "C_Cpp.enhancedColorization": "enabled",
+    "C_Cpp.autocomplete": "default",
+    "C_Cpp.errorSquiggles": "enabled",
+    "editor.semanticHighlighting.enabled": true,
+    "editor.occurrencesHighlight": "singleFile",
+    "editor.semanticTokenColorCustomizations": {
+        "rules": {
+            "variable:cpp": "#9CDCFE",
+            "parameter:cpp": "#DCDCAA",
+            "property:cpp": "#9CDCFE"
+        }
+    }
+}

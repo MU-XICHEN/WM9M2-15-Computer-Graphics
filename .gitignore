@@ -1,3 +1,8 @@
 .vs/
+/bin/
 /x64/
 /WM9M2-15 Computer Graphics/x64/
+/Debug/
+/Release/
+/WM9M2-15 Computer Graphics/Debug/
+/WM9M2-15 Computer Graphics/Release/

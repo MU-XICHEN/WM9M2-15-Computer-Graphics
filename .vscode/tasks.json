@@ -8,6 +8,9 @@
             "args": [
                 "${workspaceFolder}/WM9M2-15 Computer Graphics.slnx",
                 "/nologo",
+                "/m",
+                "/t:Build",
+                "/p:PreferredToolArchitecture=x64",
                 "/p:Configuration=Debug",
                 "/p:Platform=x64",
                 "/verbosity:minimal"
@@ -18,6 +21,75 @@
             "group": {
                 "kind": "build",
                 "isDefault": true
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "MSBuild: Release x64",
+            "type": "process",
+            "command": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/amd64/MSBuild.exe",
+            "args": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics.slnx",
+                "/nologo",
+                "/m",
+                "/t:Build",
+                "/p:PreferredToolArchitecture=x64",
+                "/p:Configuration=Release",
+                "/p:Platform=x64",
+                "/verbosity:minimal"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": false
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "MSBuild: Debug Win32",
+            "type": "process",
+            "command": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/amd64/MSBuild.exe",
+            "args": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics.slnx",
+                "/nologo",
+                "/m",
+                "/t:Build",
+                "/p:PreferredToolArchitecture=x64",
+                "/p:Configuration=Debug",
+                "/p:Platform=x86",
+                "/verbosity:minimal"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": false
+            },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "MSBuild: Release Win32",
+            "type": "process",
+            "command": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/amd64/MSBuild.exe",
+            "args": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics.slnx",
+                "/nologo",
+                "/m",
+                "/t:Build",
+                "/p:PreferredToolArchitecture=x64",
+                "/p:Configuration=Release",
+                "/p:Platform=x86",
+                "/verbosity:minimal"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": false
             },
             "problemMatcher": "$msCompile"
         }

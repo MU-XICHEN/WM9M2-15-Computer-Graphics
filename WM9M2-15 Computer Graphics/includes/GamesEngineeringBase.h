@@ -512,6 +512,9 @@ namespace GamesEngineeringBase
 		// Check close
 		bool checkCloseRequested()
 		{
+			if (keyPressed(VK_ESCAPE))
+				return true;
+			
 			return closeRequested;
 		}
 

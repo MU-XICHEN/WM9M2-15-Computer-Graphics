@@ -3,12 +3,120 @@
         {
             "name": "MSVC Debug x64",
             "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
-            "compilerArgs": ["/permissive-", "/MDd"],
+            "compilerArgs": [
+                "/permissive-",
+                "/MDd"
+            ],
             "intelliSenseMode": "windows-msvc-x64",
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
-            "includePath": ["${workspaceFolder}/WM9M2-15 Computer Graphics"],
-            "defines": ["_DEBUG", "_CONSOLE", "UNICODE", "_UNICODE"]
+            "includePath": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics",
+                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+            ],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                ],
+                "limitSymbolsToIncludedHeaders": false
+            },
+            "defines": [
+                "_DEBUG",
+                "_CONSOLE",
+                "UNICODE",
+                "_UNICODE"
+            ]
+        },
+        {
+            "name": "MSVC Release x64",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe",
+            "compilerArgs": [
+                "/permissive-",
+                "/MD"
+            ],
+            "intelliSenseMode": "windows-msvc-x64",
+            "windowsSdkVersion": "10.0.26100.0",
+            "cppStandard": "c++20",
+            "includePath": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics",
+                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+            ],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                ],
+                "limitSymbolsToIncludedHeaders": false
+            },
+            "defines": [
+                "NDEBUG",
+                "_CONSOLE",
+                "UNICODE",
+                "_UNICODE"
+            ]
+        },
+        {
+            "name": "MSVC Debug Win32",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x86/cl.exe",
+            "compilerArgs": [
+                "/permissive-",
+                "/MDd"
+            ],
+            "intelliSenseMode": "windows-msvc-x86",
+            "windowsSdkVersion": "10.0.26100.0",
+            "cppStandard": "c++20",
+            "includePath": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics",
+                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+            ],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                ],
+                "limitSymbolsToIncludedHeaders": false
+            },
+            "defines": [
+                "WIN32",
+                "_DEBUG",
+                "_CONSOLE",
+                "UNICODE",
+                "_UNICODE"
+            ]
+        },
+        {
+            "name": "MSVC Release Win32",
+            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x86/cl.exe",
+            "compilerArgs": [
+                "/permissive-",
+                "/MD"
+            ],
+            "intelliSenseMode": "windows-msvc-x86",
+            "windowsSdkVersion": "10.0.26100.0",
+            "cppStandard": "c++20",
+            "includePath": [
+                "${workspaceFolder}/WM9M2-15 Computer Graphics",
+                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+            ],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
+                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                ],
+                "limitSymbolsToIncludedHeaders": false
+            },
+            "defines": [
+                "WIN32",
+                "NDEBUG",
+                "_CONSOLE",
+                "UNICODE",
+                "_UNICODE"
+            ]
         }
     ],
     "version": 4

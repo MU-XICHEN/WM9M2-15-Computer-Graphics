@@ -5,10 +5,41 @@
             "name": "Computer Graphics (Debug x64)",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/x64/Debug/WM9M2-15 Computer Graphics.exe",
+            "program": "${workspaceFolder}/bin/x64/Debug/WM9M2-15 Computer Graphics.exe",
             "cwd": "${workspaceFolder}/WM9M2-15 Computer Graphics",
             "console": "integratedTerminal",
+            "stopAtEntry": false,
             "preLaunchTask": "MSBuild: Debug x64"
+        },
+        {
+            "name": "Computer Graphics (Release x64)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/x64/Release/WM9M2-15 Computer Graphics.exe",
+            "cwd": "${workspaceFolder}/WM9M2-15 Computer Graphics",
+            "console": "integratedTerminal",
+            "stopAtEntry": false,
+            "preLaunchTask": "MSBuild: Release x64"
+        },
+        {
+            "name": "Computer Graphics (Debug Win32)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Win32/Debug/WM9M2-15 Computer Graphics.exe",
+            "cwd": "${workspaceFolder}/WM9M2-15 Computer Graphics",
+            "console": "integratedTerminal",
+            "stopAtEntry": false,
+            "preLaunchTask": "MSBuild: Debug Win32"
+        },
+        {
+            "name": "Computer Graphics (Release Win32)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/bin/Win32/Release/WM9M2-15 Computer Graphics.exe",
+            "cwd": "${workspaceFolder}/WM9M2-15 Computer Graphics",
+            "console": "integratedTerminal",
+            "stopAtEntry": false,
+            "preLaunchTask": "MSBuild: Release Win32"
         }
     ]
 }

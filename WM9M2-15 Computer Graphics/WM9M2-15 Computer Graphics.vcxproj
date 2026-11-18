@@ -25,6 +25,10 @@
     <ProjectGuid>{b1d68ad4-d707-41b7-98cc-91e83d162cb4}</ProjectGuid>
     <RootNamespace>WM9M215ComputerGraphics</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+    <SolutionDir Condition="'$(SolutionDir)'=='' Or '$(SolutionDir)'=='*Undefined*'">$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</SolutionDir>
+    <!-- Preserve wildcard items when the solution is opened in Visual Studio. -->
+    <ReadOnlyProject>true</ReadOnlyProject>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -73,6 +77,15 @@
     </ImportGroup>
 
   <PropertyGroup Label="UserMacros" />
+
+  <!-- Keep direct project builds, solution builds and VS Code on the same paths. -->
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)bin\intermediates\$(ProjectName)\$(Platform)\$(Configuration)\</IntDir>
+    <LocalDebuggerCommand>$(TargetPath)</LocalDebuggerCommand>
+    <LocalDebuggerWorkingDirectory>$(MSBuildThisFileDirectory)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
 
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -145,16 +158,26 @@
 
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)includes;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemDefinitionGroup>
 
+  <PropertyGroup>
+    <GeneratedFileExcludes>**\*.obj;**\*.pdb;**\*.pch;**\*.ilk;**\*.idb;**\*.tlog;**\*.lastbuildstate;**\*.vcxproj.user;**\*.vcxproj.filters;**\*.suo;**\*.VC.db;**\*.VC.db-*</GeneratedFileExcludes>
+    <ProjectFileExcludes>**\.git;**\.git\**;**\.vs\**;**\x64\**;**\x86\**;**\Win32\**;**\Debug\**;**\Release\**;**\obj\**;**\bin\**;**\build\**;**\out\**;$(IntDir)**;$(OutDir)**;$(GeneratedFileExcludes)</ProjectFileExcludes>
+    <RepositoryFileExcludes>..\**\.git;..\**\.git\**;..\**\.vs\**;..\**\x64\**;..\**\x86\**;..\**\Win32\**;..\**\Debug\**;..\**\Release\**;..\**\obj\**;..\**\bin\**;..\**\build\**;..\**\out\**;..\**\*.obj;..\**\*.pdb;..\**\*.pch;..\**\*.ilk;..\**\*.idb;..\**\*.tlog;..\**\*.lastbuildstate;..\**\*.vcxproj.user;..\**\*.vcxproj.filters;..\**\*.suo;..\**\*.VC.db;..\**\*.VC.db-*</RepositoryFileExcludes>
+  </PropertyGroup>
+
+  <!-- Re-evaluated on MSBuild invocation or project reload: additions appear and deleted files disappear.
+       Reload the project to refresh Solution Explorer after external file changes. -->
   <ItemGroup>
-    <ClCompile Include="Main.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="GamesEngineeringBase.h" />
-    <ClInclude Include="Math\Math.h" />
+    <ClCompile Include="**\*.cpp;**\*.c;**\*.cc;**\*.cxx;**\*.c++;**\*.ixx;**\*.cppm" Exclude="$(ProjectFileExcludes)" />
+    <ClInclude Include="**\*.h;**\*.hh;**\*.hpp;**\*.hxx;**\*.h++;**\*.inl;**\*.inc;**\*.ipp" Exclude="$(ProjectFileExcludes)" />
+    <ResourceCompile Include="**\*.rc" Exclude="$(ProjectFileExcludes)" />
+    <None Include="**\*" Exclude="$(ProjectFileExcludes);@(ClCompile);@(ClInclude);@(ResourceCompile);$(MSBuildProjectFile);$(MSBuildProjectFile).filters;$(MSBuildProjectFile).user" />
+    <None Include="..\**\*" Exclude="$(RepositoryFileExcludes);..\$(MSBuildProjectName)\**">
+      <Link>Repository\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </None>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

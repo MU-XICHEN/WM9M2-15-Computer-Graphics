@@ -1,6 +1,6 @@
 #pragma once
 
-// Include as "Math/Math.h" from the project root to avoid shadowing <math.h> on Windows.
+// Use GE_Math.h to avoid shadowing the system <math.h> header on Windows.
 
 #ifndef _USE_MATH_DEFINES
 #define _USE_MATH_DEFINES
@@ -265,12 +265,12 @@ public:
         return len;
     }
 
-    Vec3 project() const
+    Vec4 project() const
     {
         if (w == 0.0f)
             throw std::domain_error("Homogeneous projection requires nonzero w");
 
-        return Vec3(x / w, y / w, z / w);
+        return Vec4(x / w, y / w, z / w, 1.0f);
     }
 
     float Min() const { return (std::min)({x, y, z, w}); }
@@ -315,7 +315,7 @@ public:
     Vec4 v0, v1, v2;
 
     // barycentric coordinates
-    Vec4 computeBarycentricCoordinates(const Vec4 &p)
+    Vec4 baryCoords(const Vec4 &p)
     {
         float area = edgeFunction(v0, v1, v2);
         Vec4 bary;
@@ -323,23 +323,6 @@ public:
         bary.y = edgeFunction(v2, v0, p) / area;
         bary.z = edgeFunction(v0, v1, p) / area;
         return bary;
-    }
-};
-
-// class Screen
-class Screen
-{
-public:
-    int width;
-    int height;
-
-    Screen() : width(0), height(0) {}
-    Screen(int w, int h) : width(w), height(h) {}
-    Vec4 transformVertexToScreen(const Vec3 &p) const
-    {
-        float vx = (p.x + 1) / 2 * width;
-        float vy = (1 - (p.y + 1) / 2) * height;
-        return Vec4(vx, vy, p.z, 1.0f);
     }
 };
 
@@ -441,7 +424,6 @@ public:
     }
 
     // todo: LookAt Matrix
-    
 
     // PDF p. 41.
     Vec4 mul(const Vec4 &v) const
