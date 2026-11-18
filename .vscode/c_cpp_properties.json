@@ -1,8 +1,25 @@
 {
+    "env": {
+        "msvcRoot": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025",
+        "windowsSdkVersion": "10.0.26100.0",
+        "windowsSdkInclude": "${env:ProgramFiles(x86)}/Windows Kits/10/Include/${windowsSdkVersion}",
+        "projectIncludePaths": [
+            "${workspaceFolder}/WM9M2-15 Computer Graphics",
+            "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+        ],
+        "systemIncludePaths": [
+            "${msvcRoot}/include",
+            "${windowsSdkInclude}/ucrt",
+            "${windowsSdkInclude}/um",
+            "${windowsSdkInclude}/shared",
+            "${windowsSdkInclude}/winrt",
+            "${windowsSdkInclude}/cppwinrt"
+        ]
+    },
     "configurations": [
         {
             "name": "MSVC Debug x64",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
+            "compilerPath": "${msvcRoot}/bin/Hostx64/x64/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MDd"
@@ -11,14 +28,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${workspaceFolder}/WM9M2-15 Computer Graphics",
-                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+                "${projectIncludePaths}",
+                "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                    "${projectIncludePaths}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },
@@ -31,7 +46,7 @@
         },
         {
             "name": "MSVC Release x64",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe",
+            "compilerPath": "${msvcRoot}/bin/Hostx64/x64/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MD"
@@ -40,14 +55,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${workspaceFolder}/WM9M2-15 Computer Graphics",
-                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+                "${projectIncludePaths}",
+                "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                    "${projectIncludePaths}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },
@@ -60,7 +73,7 @@
         },
         {
             "name": "MSVC Debug Win32",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x86/cl.exe",
+            "compilerPath": "${msvcRoot}/bin/Hostx64/x86/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MDd"
@@ -69,14 +82,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${workspaceFolder}/WM9M2-15 Computer Graphics",
-                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+                "${projectIncludePaths}",
+                "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                    "${projectIncludePaths}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },
@@ -90,7 +101,7 @@
         },
         {
             "name": "MSVC Release Win32",
-            "compilerPath": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x86/cl.exe",
+            "compilerPath": "${msvcRoot}/bin/Hostx64/x86/cl.exe",
             "compilerArgs": [
                 "/permissive-",
                 "/MD"
@@ -99,14 +110,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${workspaceFolder}/WM9M2-15 Computer Graphics",
-                "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
+                "${projectIncludePaths}",
+                "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/includes",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics/src",
-                    "${workspaceFolder}/WM9M2-15 Computer Graphics"
+                    "${projectIncludePaths}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },

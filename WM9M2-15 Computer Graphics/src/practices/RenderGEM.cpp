@@ -1,0 +1,111 @@
+#include "practices/RenderGEM.h"
+#include "GEMLoader.h"
+#include "GamesEngineeringBase.h"
+#include "Screen.h"
+#include "GE_Math.h"
+
+namespace GE::practices
+{
+    void loadGEMVertices(
+        std::vector<GEMLoader::GEMMesh> &meshes,
+        std::vector<Vec4> &vertexList)
+    {
+        // load vertices
+        GEMLoader::GEMModelLoader loader;
+        loader.load("resources/models/Bunny.gem", meshes);
+        for (int i = 0; i < meshes.size(); i++)
+        {
+            for (int j = 0; j < meshes[i].indices.size(); j++)
+            {
+                GEMLoader::GEMVec3 vec;
+                int index = meshes[i].indices[j];
+                vec = meshes[i].verticesStatic[index].position;
+                vertexList.push_back(Vec4(vec.x, vec.y, vec.z, 1.0f));
+            }
+        }
+    }
+
+    void renderGEMVertices(GamesEngineeringBase::Window &canvas,
+                           const Screen &screen,
+                           const std::vector<GEMLoader::GEMMesh> &meshes,
+                           const std::vector<Vec4> &vtList)
+    {
+        // create zbuffer
+        int zbufferSize = canvas.getWidth() * canvas.getHeight();
+        // Initialize all depth values to 1, the farthest depth.
+        std::vector zbuffer(zbufferSize, 1);
+
+        // create lookat matrix
+        Vec4 from{0.7f, 0.1f, 0.0f, 1.0f};
+        Vec4 to{0.0f, 0.1f, 0.0f, 1.0f};
+        Vec4 up{0.0f, 1.0f, 0.0f, 1.0f};
+
+        std::vector<Vec4> vtListCpy(vtList.begin(), vtList.end());
+        auto lookatMatrix = Matrix::lookAt(from, to, up);
+
+        // transform from world to camera
+        for (auto it = vtListCpy.begin(); it < vtListCpy.end(); it++)
+        {
+            *it = lookatMatrix.mul(*it);
+        }
+
+        // get triList
+        std::vector<Triangle> triList;
+        const int triCount = vtListCpy.size() / 3;
+        for (size_t i = 0; i < triCount; i++)
+        {
+            Triangle tri;
+            unsigned int baseIndex = i * 3;
+
+            tri.v0 = vtListCpy[baseIndex];
+            tri.v1 = vtListCpy[baseIndex + 1];
+            tri.v2 = vtListCpy[baseIndex + 2];
+
+            triList.push_back(tri);
+        }
+
+        // projection
+        Matrix projection = Matrix::createProjectiveMatrix(
+            std::numbers::pi_v<float> / 4.0f,                                     // 45 degrees in radians
+            static_cast<float>(screen.width) / static_cast<float>(screen.height), // aspect ratio
+            0.1f,                                                                 // near plane
+            1.0f                                                                  // far plane
+        );
+
+        for (size_t i = 0; i < triList.size(); i++)
+        {
+            Triangle &tri = triList[i];
+            const Vec4 triDir = Cross(tri.v1 - tri.v0, tri.v2 - tri.v0);
+            const Vec4 toCamera(-tri.v0.x, -tri.v0.y, -tri.v0.z, 0.0f); // the camera is now at the origin.
+            const float facing = Dot(triDir, toCamera);
+
+            if (facing < 0)
+                continue;
+
+            // apply projection matrix to triangle vertices
+            tri.v0 = screen.ndcToScreen(projection.mul(tri.v0).project());
+            tri.v1 = screen.ndcToScreen(projection.mul(tri.v1).project());
+            tri.v2 = screen.ndcToScreen(projection.mul(tri.v2).project());
+
+            // divide by w and transform to screen space
+
+            // check zbuffer
+            Vec4 tr, bl;
+            screen.findBounds(tri.v0, tri.v1, tri.v2, tr, bl);
+
+            for (int y = static_cast<int>(bl.y); y <= static_cast<int>(tr.y); ++y)
+            {
+                for (int x = static_cast<int>(bl.x); x <= static_cast<int>(tr.x); ++x)
+                {
+                    Vec4 p = {static_cast<float>(x), static_cast<float>(y), 0.0f, 0.0f};
+                    Vec4 bary = tri.baryCoords(p);
+                    if (bary.x >= 0 && bary.y >= 0 && bary.z >= 0)
+                    {
+                        // interpolate color.
+                        canvas.draw(x, y, bary.x * 255, bary.y * 255, bary.z * 255);
+                    }
+                }
+            }
+        }
+    }
+}

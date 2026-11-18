@@ -151,9 +151,9 @@ public:
     // The member version on p. 23 computes v1 x *this.
     Vec3 Cross(const Vec3 &v1) const
     {
-        return Vec3(v1.v[1] * v[2] - v1.v[2] * v[1],
-                    v1.v[2] * v[0] - v1.v[0] * v[2],
-                    v1.v[0] * v[1] - v1.v[1] * v[0]);
+        return Vec3(v[1] * v1.v[2] - v[2] * v1.v[1],
+                    v[2] * v1.v[0] - v[0] * v1.v[2],
+                    v[0] * v1.v[1] - v[1] * v1.v[0]);
     }
 
     float angle(const Vec3 &other) const
@@ -188,7 +188,7 @@ inline float Dot(const Vec3 &v1, const Vec3 &v2)
 }
 
 // Cross(v1, v2) computes v1 x v2 in argument order.
-inline Vec3 Cross(const Vec3 &v1, const Vec3 &v2) { return v2.Cross(v1); }
+inline Vec3 Cross(const Vec3 &v1, const Vec3 &v2) { return v1.Cross(v2); }
 
 inline Vec3 Max(const Vec3 &v1, const Vec3 &v2)
 {
@@ -248,9 +248,9 @@ public:
     float Dot(const Vec4 &vec) const { return x * vec.x + y * vec.y + z * vec.z + w * vec.w; }
     Vec4 Cross(const Vec4 &vec) const
     {
-        return Vec4(vec.v[1] * v[2] - vec.v[2] * v[1],
-                    vec.v[2] * v[0] - vec.v[0] * v[2],
-                    vec.v[0] * v[1] - vec.v[1] * v[0],
+        return Vec4(v[1] * vec.v[2] - v[2] * vec.v[1],
+                    v[2] * vec.v[0] - v[0] * vec.v[2],
+                    v[0] * vec.v[1] - v[1] * vec.v[0],
                     0.0f);
     }
     float lengthSquared() const { return Dot(*this); }
@@ -297,7 +297,7 @@ public:
 };
 
 inline float Dot(const Vec4 &v1, const Vec4 &v2) { return v1.Dot(v2); }
-inline Vec4 Cross(const Vec4 &v1, const Vec4 &v2) { return v2.Cross(v1); }
+inline Vec4 Cross(const Vec4 &v1, const Vec4 &v2) { return v1.Cross(v2); }
 
 inline Vec4 Min(const Vec4 &v1, const Vec4 &v2)
 {
@@ -323,7 +323,7 @@ public:
     Vec4 v0, v1, v2;
 
     // barycentric coordinates
-    Vec4 baryCoords(const Vec4 &p)
+    Vec4 baryCoords(const Vec4 &p) const
     {
         float area = edgeFunction(v0, v1, v2);
         Vec4 bary;
