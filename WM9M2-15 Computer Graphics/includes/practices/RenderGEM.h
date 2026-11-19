@@ -19,6 +19,7 @@ namespace GE::practices
     struct GEMRenderVertex
     {
         Vec4 position;
+        Vec4 normal;
         Vec2 uv;
     };
 

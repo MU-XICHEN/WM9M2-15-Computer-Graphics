@@ -27,7 +27,11 @@ namespace GE::practices
         Vec4 position = a.position + (b.position - a.position) * t;
         position.z = planeZ;
         const Vec2 uv(std::lerp(a.uv.x, b.uv.x, t), std::lerp(a.uv.y, b.uv.y, t));
-        return {position, uv};
+        const Vec4 normal(std::lerp(a.normal.x, b.normal.x, t),
+                          std::lerp(a.normal.y, b.normal.y, t),
+                          std::lerp(a.normal.z, b.normal.z, t),
+                          0.0f);
+        return {position, normal, uv};
     }
 
     inline void clipToDepthPlane(const std::vector<GEMRenderVertex> &input,
@@ -66,7 +70,6 @@ namespace GE::practices
                                       const GEMRenderVertex &c,
                                       int cellCount)
     {
-
     }
 
     inline std::vector<GEMRenderVertex> clipToDepthPlane(const std::vector<GEMRenderVertex> &input,

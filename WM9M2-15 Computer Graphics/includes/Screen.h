@@ -20,9 +20,12 @@ public:
 
     void findBounds(const Vec4 &v0, const Vec4 &v1, const Vec4 &v2, Vec4 &tr, Vec4 &bl) const
     {
-        tr.x = std::min(std::max(std::max(v0.x, v1.x), v2.x), static_cast<float>(width - 1));
-        tr.y = std::min(std::max(std::max(v0.y, v1.y), v2.y), static_cast<float>(height - 1));
-        bl.x = std::max(std::min(std::min(v0.x, v1.x), v2.x), static_cast<float>(0));
-        bl.y = std::max(std::min(std::min(v0.y, v1.y), v2.y), static_cast<float>(0));
+        Vec4 sv0 = ndcToScreen(v0);
+        Vec4 sv1 = ndcToScreen(v1);
+        Vec4 sv2 = ndcToScreen(v2);
+        tr.x = std::min(std::max(std::max(sv0.x, sv1.x), sv2.x), static_cast<float>(width - 1));
+        tr.y = std::min(std::max(std::max(sv0.y, sv1.y), sv2.y), static_cast<float>(height - 1));
+        bl.x = std::max(std::min(std::min(sv0.x, sv1.x), sv2.x), static_cast<float>(0));
+        bl.y = std::max(std::min(std::min(sv0.y, sv1.y), sv2.y), static_cast<float>(0));
     }
 };

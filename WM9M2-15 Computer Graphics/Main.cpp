@@ -17,7 +17,7 @@ int main()
     GamesEngineeringBase::Timer timer;
     timer.reset();
 
-    constexpr auto model = GE::practices::GEMModel::Cube;
+    constexpr auto model = GE::practices::GEMModel::Bunny;
     const auto vertexList = GE::practices::loadGEMVertices(model);
 
     while (true)
