@@ -155,14 +155,14 @@ namespace GE::practices
 
         for (size_t i = 0; i + 2 < vertexList.size(); i += 3)
         {
-            const auto &a = vertexList[i];
-            const auto &b = vertexList[i + 1];
-            const auto &c = vertexList[i + 2];
+            auto v0 = vertexList[i].position;
+            auto v1 = vertexList[i + 1].position;
+            auto v2 = vertexList[i + 2].position;
 
             // transform vertices to camera space
-            const Vec4 v0 = view.mul(a.position);
-            const Vec4 v1 = view.mul(b.position);
-            const Vec4 v2 = view.mul(c.position);
+            v0 = view.mul(v0);
+            v1 = view.mul(v1);
+            v2 = view.mul(v2);
 
             // skip back faces
             if (!isFrontFacing(v0, v1, v2))
@@ -170,24 +170,51 @@ namespace GE::practices
 
             // clip against the near and far planes
             std::vector<GEMRenderVertex> inputVertices;
-            inputVertices = {{v0, a.uv}, {v1, b.uv}, {v2, c.uv}};
+            inputVertices = {{v0, vertexList[i].uv}, {v1, vertexList[i + 1].uv}, {v2, vertexList[i + 2].uv}};
             auto outputVertices = clipToDepthPlane(inputVertices, nearPlane, farPlane);
             if (outputVertices.size() < 3)
                 continue;
 
-            // project vertices to screen space
+            // apply projection
             for (GEMRenderVertex &vertex : outputVertices)
+            {
                 vertex.position = screen.ndcToScreen(projection.mul(vertex.position).project());
+            }
 
             // use the first vertex to draw each triangle
             // eg. if outputVertices = [A, B, C, D], then we get triangles [A, B, C] and [A, C, D].
             for (size_t j = 1; j + 1 < outputVertices.size(); ++j)
-                rasterizeCubeTriangle(canvas,
-                                      screen,
-                                      outputVertices[0],
-                                      outputVertices[j],
-                                      outputVertices[j + 1],
-                                      cellCount);
+            {
+                // find the triangle bounds on screen
+                const auto &a = outputVertices[0];
+                const auto &b = outputVertices[j];
+                const auto &c = outputVertices[j + 1];
+                const Triangle tri{a.position, b.position, c.position};
+
+                // convert from NDC to screen space
+                Vec4 tr, bl;
+                screen.findBounds(tri.v0, tri.v1, tri.v2, tr, bl);
+
+                for (int y = static_cast<int>(bl.y); y <= static_cast<int>(tr.y); ++y)
+                {
+                    for (int x = static_cast<int>(bl.x); x <= static_cast<int>(tr.x); ++x)
+                    {
+                        // check if the pixel center is inside the triangle
+                        const Vec4 p(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, 0.0f, 0.0f);
+                        const Vec4 bary = tri.baryCoordsInterpolated(p);
+                        if (bary.x >= 0 && bary.y >= 0 && bary.z >= 0)
+                        {
+                            // use UV to get the checkerboard color
+                            const float u = bary.x * a.uv.x + bary.y * b.uv.x + bary.z * c.uv.x;
+                            const float v = bary.x * a.uv.y + bary.y * b.uv.y + bary.z * c.uv.y;
+                            const int col = std::clamp(static_cast<int>(u * cellCount), 0, cellCount - 1);
+                            const int row = std::clamp(static_cast<int>(v * cellCount), 0, cellCount - 1);
+                            const unsigned char green = (col + row) % 2 == 0 ? 255 : 128;
+                            canvas.draw(x, y, 0, green, 0);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -214,6 +241,6 @@ namespace GE::practices
                        float dt,
                        const std::vector<GEMRenderVertex> &vertexList)
     {
-        renderGEMCubeWithClippingEffect(canvas, screen, dt, vertexList);
+        renderGEMCubeCommon(canvas, screen, dt, vertexList);
     }
 }

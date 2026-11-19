@@ -277,7 +277,8 @@ public:
         if (w == 0.0f)
             throw std::domain_error("Homogeneous projection requires nonzero w");
 
-        return Vec4(x / w, y / w, z / w, 1.0f);
+        // 1.0f / w is saved fro interpolation correction.
+        return Vec4(x / w, y / w, z / w, 1.0f / w);
     }
 
     float Min() const { return (std::min)({x, y, z, w}); }
@@ -331,6 +332,17 @@ public:
         bary.y = edgeFunction(v2, v0, p) / area;
         bary.z = edgeFunction(v0, v1, p) / area;
         return bary;
+    }
+
+    Vec4 baryCoordsInterpolated(const Vec4 &p) const
+    {
+        Vec4 result;
+        auto bary = baryCoords(p);
+        float dominator = bary.x * v0.w + bary.y * v1.w + bary.z * v2.w;
+        result.x = bary.x * v0.w / dominator;
+        result.y = bary.y * v1.w / dominator;
+        result.z = bary.z * v2.w / dominator;
+        return result;
     }
 };
 

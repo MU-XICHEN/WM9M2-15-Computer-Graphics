@@ -15,7 +15,7 @@ public:
         // map [-1, 1] to [0, 1], then scale to screen dimensions
         float vx = (p.x + 1) / 2 * width;
         float vy = (1 - (p.y + 1) / 2) * height;
-        return Vec4(vx, vy, p.z, 1.0f);
+        return Vec4(vx, vy, p.z, p.w);
     }
 
     void findBounds(const Vec4 &v0, const Vec4 &v1, const Vec4 &v2, Vec4 &tr, Vec4 &bl) const

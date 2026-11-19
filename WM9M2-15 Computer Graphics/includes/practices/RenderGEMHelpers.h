@@ -66,30 +66,7 @@ namespace GE::practices
                                       const GEMRenderVertex &c,
                                       int cellCount)
     {
-        // find the triangle bounds on screen
-        const Triangle tri{a.position, b.position, c.position};
-        Vec4 tr, bl;
-        screen.findBounds(tri.v0, tri.v1, tri.v2, tr, bl);
 
-        for (int y = static_cast<int>(bl.y); y <= static_cast<int>(tr.y); ++y)
-        {
-            for (int x = static_cast<int>(bl.x); x <= static_cast<int>(tr.x); ++x)
-            {
-                // check if the pixel center is inside the triangle
-                const Vec4 p(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, 0.0f, 0.0f);
-                const Vec4 bary = tri.baryCoords(p);
-                if (bary.x >= 0 && bary.y >= 0 && bary.z >= 0)
-                {
-                    // use UV to get the checkerboard color
-                    const float u = bary.x * a.uv.x + bary.y * b.uv.x + bary.z * c.uv.x;
-                    const float v = bary.x * a.uv.y + bary.y * b.uv.y + bary.z * c.uv.y;
-                    const int col = std::clamp(static_cast<int>(u * cellCount), 0, cellCount - 1);
-                    const int row = std::clamp(static_cast<int>(v * cellCount), 0, cellCount - 1);
-                    const unsigned char green = (col + row) % 2 == 0 ? 255 : 128;
-                    canvas.draw(x, y, 0, green, 0);
-                }
-            }
-        }
     }
 
     inline std::vector<GEMRenderVertex> clipToDepthPlane(const std::vector<GEMRenderVertex> &input,
