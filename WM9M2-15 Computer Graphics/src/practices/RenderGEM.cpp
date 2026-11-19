@@ -1,32 +1,13 @@
 #include <cmath>
+#include <vector>
 #include "practices/RenderGEM.h"
 #include "GEMLoader.h"
 #include "GamesEngineeringBase.h"
 #include "Screen.h"
 #include "GE_Math.h"
+#include "practices/RenderGEMHelpers.h"
 
 float rotateTime = 0.0f;
-
-Vec2 cubeUV(const GEMLoader::GEMStaticVertex &vertex)
-{
-    const auto &p = vertex.position;
-    const auto &n = vertex.normal;
-
-    if (n.x != 0.0f)
-        return {0.5f + (n.x > 0.0f ? p.z : -p.z), 1.0f - p.y};
-
-    if (n.z != 0.0f)
-        return {0.5f + (n.z < 0.0f ? p.x : -p.x), 1.0f - p.y};
-
-    return {0.5f + (n.y > 0.0f ? p.x : -p.x), 0.5f - p.z};
-}
-
-bool isFrontFacing(const Vec4 &v0, const Vec4 &v1, const Vec4 &v2)
-{
-    const Vec4 normal = Cross(v1 - v0, v2 - v0);
-    const Vec4 toCamera(-v0.x, -v0.y, -v0.z, 0.0f);
-    return Dot(normal, toCamera) > 0.0f;
-}
 
 namespace GE::practices
 {
@@ -112,9 +93,14 @@ namespace GE::practices
         {
             // apply projection matrix
             Triangle &tri = triList[i];
-            tri.v0 = screen.ndcToScreen(projection.mul(tri.v0).project());
-            tri.v1 = screen.ndcToScreen(projection.mul(tri.v1).project());
-            tri.v2 = screen.ndcToScreen(projection.mul(tri.v2).project());
+            tri.v0 = projection.mul(tri.v0).project();
+            tri.v1 = projection.mul(tri.v1).project();
+            tri.v2 = projection.mul(tri.v2).project();
+
+            // transform to screen space
+            tri.v0 = screen.ndcToScreen(tri.v0);
+            tri.v1 = screen.ndcToScreen(tri.v1);
+            tri.v2 = screen.ndcToScreen(tri.v2);
 
             Vec4 tr, bl;
             screen.findBounds(tri.v0, tri.v1, tri.v2, tr, bl);
@@ -137,11 +123,16 @@ namespace GE::practices
         }
     }
 
-    void renderGEMCube(GamesEngineeringBase::Window &canvas,
-                       const Screen &screen,
-                       float dt,
-                       const std::vector<GEMRenderVertex> &vertexList)
+    void renderGEMCubeCore(GamesEngineeringBase::Window &canvas,
+                           const Screen &screen,
+                           float dt,
+                           const std::vector<GEMRenderVertex> &vertexList,
+                           float nearPlane,
+                           float farPlane)
     {
+        // zbuffer
+        std::vector<float> zbuffer(screen.width * screen.height, 1.0f);
+
         const float cubeRadius = 5.0f;
         const float cubeY = 0.5f;
         const int cellCount = 10;
@@ -149,61 +140,80 @@ namespace GE::practices
         // calculate camera position
         rotateTime += dt;
         Vec4 from = Vec4(cubeRadius * std::cos(rotateTime), cubeY, cubeRadius * std::sinf(rotateTime), 1);
-
         const Vec4 to(0.0f, cubeY, 0.0f, 1.0f);
         const Vec4 up(0.0f, 1.0f, 0.0f, 0.0f);
+
+        // lookAt matrix
         const Matrix view = Matrix::lookAt(from, to, up);
 
         // create projection matrix
         const Matrix projection = Matrix::createProjectiveMatrix(
             std::numbers::pi_v<float> / 4.0f,
             static_cast<float>(screen.width) / static_cast<float>(screen.height),
-            0.1f, 10.0f);
+            nearPlane,
+            farPlane);
 
         for (size_t i = 0; i + 2 < vertexList.size(); i += 3)
         {
             const auto &a = vertexList[i];
             const auto &b = vertexList[i + 1];
             const auto &c = vertexList[i + 2];
+
+            // transform vertices to camera space
             const Vec4 v0 = view.mul(a.position);
             const Vec4 v1 = view.mul(b.position);
             const Vec4 v2 = view.mul(c.position);
 
+            // skip back faces
             if (!isFrontFacing(v0, v1, v2))
                 continue;
 
-            // get triangle in screen space
-            const Triangle tri{
-                screen.ndcToScreen(projection.mul(v0).project()),
-                screen.ndcToScreen(projection.mul(v1).project()),
-                screen.ndcToScreen(projection.mul(v2).project())};
-
-            if (edgeFunction(tri.v0, tri.v1, tri.v2) == 0.0f)
+            // clip against the near and far planes
+            std::vector<GEMRenderVertex> inputVertices;
+            inputVertices = {{v0, a.uv}, {v1, b.uv}, {v2, c.uv}};
+            auto outputVertices = clipToDepthPlane(inputVertices, nearPlane, farPlane);
+            if (outputVertices.size() < 3)
                 continue;
 
-            Vec4 tr, bl;
-            screen.findBounds(tri.v0, tri.v1, tri.v2, tr, bl);
+            // project vertices to screen space
+            for (GEMRenderVertex &vertex : outputVertices)
+                vertex.position = screen.ndcToScreen(projection.mul(vertex.position).project());
 
-            for (int y = static_cast<int>(bl.y); y <= static_cast<int>(tr.y); ++y)
-            {
-                for (int x = static_cast<int>(bl.x); x <= static_cast<int>(tr.x); ++x)
-                {
-                    const Vec4 p(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, 0.0f, 0.0f);
-                    const Vec4 bary = tri.baryCoords(p);
-                    if (bary.x >= 0 && bary.y >= 0 && bary.z >= 0)
-                    {
-                        // Interpolate UVs.
-                        const float u = bary.x * a.uv.x + bary.y * b.uv.x + bary.z * c.uv.x;
-                        const float v = bary.x * a.uv.y + bary.y * b.uv.y + bary.z * c.uv.y;
-
-                        const int col = std::clamp(static_cast<int>(u * cellCount), 0, cellCount - 1);
-                        const int row = std::clamp(static_cast<int>(v * cellCount), 0, cellCount - 1);
-                        const unsigned char green = (col + row) % 2 == 0 ? 255 : 128;
-                        canvas.draw(x, y, 0, green, 0);
-                    }
-                }
-            }
+            // use the first vertex to draw each triangle
+            // eg. if outputVertices = [A, B, C, D], then we get triangles [A, B, C] and [A, C, D].
+            for (size_t j = 1; j + 1 < outputVertices.size(); ++j)
+                rasterizeCubeTriangle(canvas,
+                                      screen,
+                                      outputVertices[0],
+                                      outputVertices[j],
+                                      outputVertices[j + 1],
+                                      cellCount);
         }
     }
 
+    void renderGEMCubeWithClippingEffect(GamesEngineeringBase::Window &canvas,
+                                         const Screen &screen,
+                                         float dt,
+                                         const std::vector<GEMRenderVertex> &vertexList)
+    {
+        constexpr float nearPlane = 4.5f; // near clipping plane distance
+        constexpr float farPlane = 10.0f; // far clipping plane distance
+        renderGEMCubeCore(canvas, screen, dt, vertexList, nearPlane, farPlane);
+    }
+
+    void renderGEMCubeCommon(GamesEngineeringBase::Window &canvas,
+                             const Screen &screen,
+                             float dt,
+                             const std::vector<GEMRenderVertex> &vertexList)
+    {
+        renderGEMCubeCore(canvas, screen, dt, vertexList, 0.1f, 10.0f);
+    }
+
+    void renderGEMCube(GamesEngineeringBase::Window &canvas,
+                       const Screen &screen,
+                       float dt,
+                       const std::vector<GEMRenderVertex> &vertexList)
+    {
+        renderGEMCubeWithClippingEffect(canvas, screen, dt, vertexList);
+    }
 }

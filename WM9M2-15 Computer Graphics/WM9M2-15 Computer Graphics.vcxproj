@@ -166,7 +166,8 @@
        Reload the project to refresh Solution Explorer after external file changes. -->
   <ItemGroup>
     <ClCompile Include="**\*.cpp;**\*.c;**\*.cc;**\*.cxx;**\*.c++;**\*.ixx;**\*.cppm" Exclude="$(ProjectFileExcludes)" />
-    <ClInclude Include="**\*.h;**\*.hh;**\*.hpp;**\*.hxx;**\*.h++;**\*.inl;**\*.inc;**\*.ipp" Exclude="$(ProjectFileExcludes)" />
+    <ClInclude Include="includes\practices\RenderGEMHelpers.h" Condition="Exists('includes\practices\RenderGEMHelpers.h')" />
+    <ClInclude Include="**\*.h;**\*.hh;**\*.hpp;**\*.hxx;**\*.h++;**\*.inl;**\*.inc;**\*.ipp" Exclude="$(ProjectFileExcludes);@(ClInclude)" />
     <ResourceCompile Include="**\*.rc" Exclude="$(ProjectFileExcludes)" />
     <None Include="**\*" Exclude="$(ProjectFileExcludes);@(ClCompile);@(ClInclude);@(ResourceCompile);$(MSBuildProjectFile);$(MSBuildProjectFile).filters;$(MSBuildProjectFile).user" />
     <None Include="..\**\*" Exclude="$(RepositoryFileExcludes);..\$(MSBuildProjectName)\**">
