@@ -17,9 +17,8 @@ int main()
     GamesEngineeringBase::Timer timer;
     timer.reset();
 
-    std::vector<GEMLoader::GEMMesh> meshes;
-    std::vector<Vec4> vertexList;
-    GE::practices::loadGEMVertices(meshes, vertexList);
+    constexpr auto model = GE::practices::GEMModel::Cube;
+    const auto vertexList = GE::practices::loadGEMVertices(model);
 
     while (true)
     {
@@ -31,7 +30,10 @@ int main()
         canvas.clear();
 
         // draw something.
-        GE::practices::renderGEMVertices(canvas, screen, dt, meshes, vertexList);
+        if (model == GE::practices::GEMModel::Cube)
+            GE::practices::renderGEMCube(canvas, screen, dt, vertexList);
+        else
+            GE::practices::renderGEMBunny(canvas, screen, dt, vertexList);
 
         // Events like mouse/keyboard are saved in present() by pumpLoop().
         canvas.present();

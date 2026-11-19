@@ -1,7 +1,6 @@
 #pragma once
 #include <vector>
 #include "GE_Math.h"
-#include "GEMLoader.h"
 
 namespace GamesEngineeringBase
 {
@@ -11,12 +10,26 @@ class Screen;
 
 namespace GE::practices
 {
-    void loadGEMVertices(
-        std::vector<GEMLoader::GEMMesh> &meshes,
-        std::vector<Vec4> &vertexList);
-    void renderGEMVertices(GamesEngineeringBase::Window &canvas,
-                           const Screen &screen,
-                           float dt,
-                           const std::vector<GEMLoader::GEMMesh> &meshes,
-                           const std::vector<Vec4> &vertexList);
+    enum class GEMModel
+    {
+        Cube,
+        Bunny
+    };
+
+    struct GEMRenderVertex
+    {
+        Vec4 position;
+        Vec2 uv;
+    };
+
+    std::vector<GEMRenderVertex> loadGEMVertices(GEMModel model);
+
+    void renderGEMCube(GamesEngineeringBase::Window &canvas,
+                       const Screen &screen,
+                       float dt,
+                       const std::vector<GEMRenderVertex> &vertexList);
+    void renderGEMBunny(GamesEngineeringBase::Window &canvas,
+                        const Screen &screen,
+                        float dt,
+                        const std::vector<GEMRenderVertex> &vertexList);
 }
