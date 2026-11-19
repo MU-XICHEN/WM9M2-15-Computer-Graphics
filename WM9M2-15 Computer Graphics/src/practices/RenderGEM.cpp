@@ -5,7 +5,10 @@
 #include "Screen.h"
 #include "GE_Math.h"
 
-const float radius = 0.5;
+const float bunnyRadius = 0.5f;
+const float bunnyY = 0.1f;
+const float cubeRadius = 5.0f;
+const float cubeY = 0.5f;
 float rotateTime = 0.0f;
 
 namespace GE::practices
@@ -16,7 +19,7 @@ namespace GE::practices
     {
         // load vertices
         GEMLoader::GEMModelLoader loader;
-        loader.load("resources/models/Bunny.gem", meshes);
+        loader.load("resources/models/Cube.gem", meshes);
         for (int i = 0; i < meshes.size(); i++)
         {
             for (int j = 0; j < meshes[i].indices.size(); j++)
@@ -37,10 +40,10 @@ namespace GE::practices
     {
         // calculate camera position
         rotateTime += dt;
-        Vec4 from = Vec4(radius * std::cos(rotateTime), 0.1f, radius * std::sinf(rotateTime), 1);
+        Vec4 from = Vec4(cubeRadius * std::cos(rotateTime), cubeY, cubeRadius * std::sinf(rotateTime), 1);
 
         // create lookat matrix
-        Vec4 to{0.0f, 0.1f, 0.0f, 1.0f};
+        Vec4 to{0.0f, cubeY, 0.0f, 1.0f};
         Vec4 up{0.0f, 1.0f, 0.0f, 1.0f};
 
         std::vector<Vec4> vtListCpy(vtList.begin(), vtList.end());
