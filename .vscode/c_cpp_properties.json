@@ -3,10 +3,7 @@
         "msvcRoot": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025",
         "windowsSdkVersion": "10.0.26100.0",
         "windowsSdkInclude": "${env:ProgramFiles(x86)}/Windows Kits/10/Include/${windowsSdkVersion}",
-        "projectIncludePaths": [
-            "${workspaceFolder}/WM9M2-15 Computer Graphics",
-            "${workspaceFolder}/WM9M2-15 Computer Graphics/includes"
-        ],
+        "projectRoot": "${workspaceFolder}/WM9M2-15 Computer Graphics",
         "systemIncludePaths": [
             "${msvcRoot}/include",
             "${windowsSdkInclude}/ucrt",
@@ -28,12 +25,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${projectIncludePaths}",
+                "${projectRoot}/includes",
                 "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${projectIncludePaths}"
+                    "${projectRoot}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },
@@ -55,12 +52,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${projectIncludePaths}",
+                "${projectRoot}/includes",
                 "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${projectIncludePaths}"
+                    "${projectRoot}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },
@@ -82,12 +79,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${projectIncludePaths}",
+                "${projectRoot}/includes",
                 "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${projectIncludePaths}"
+                    "${projectRoot}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },
@@ -110,12 +107,12 @@
             "windowsSdkVersion": "10.0.26100.0",
             "cppStandard": "c++20",
             "includePath": [
-                "${projectIncludePaths}",
+                "${projectRoot}/includes",
                 "${systemIncludePaths}"
             ],
             "browse": {
                 "path": [
-                    "${projectIncludePaths}"
+                    "${projectRoot}"
                 ],
                 "limitSymbolsToIncludedHeaders": false
             },

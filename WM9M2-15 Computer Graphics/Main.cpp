@@ -1,6 +1,6 @@
-#include "GamesEngineeringBase.h"
-#include "Screen.h"
-#include "practices/RenderGEM.h"
+#include "base/GamesEngineeringBase.h"
+#include "base/Screen.h"
+#include "render/RenderCore.h"
 
 using namespace std;
 
@@ -17,8 +17,8 @@ int main()
     GamesEngineeringBase::Timer timer;
     timer.reset();
 
-    constexpr auto model = GE::practices::GEMModel::Bunny;
-    const auto vertexList = GE::practices::loadGEMVertices(model);
+    constexpr auto model = GE::GEMModel::Bunny;
+    const auto modelVertices = GE::loadGEMVertices(model);
 
     while (true)
     {
@@ -29,11 +29,7 @@ int main()
 
         canvas.clear();
 
-        // draw something.
-        if (model == GE::practices::GEMModel::Cube)
-            GE::practices::renderGEMCube(canvas, screen, dt, vertexList);
-        else
-            GE::practices::renderGEMBunny(canvas, screen, dt, vertexList);
+        GE::renderGEMCore(canvas, screen, dt, modelVertices);
 
         // Events like mouse/keyboard are saved in present() by pumpLoop().
         canvas.present();

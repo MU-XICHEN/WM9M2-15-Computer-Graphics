@@ -1,14 +1,14 @@
 #include "practices/Projection.h"
-#include "GE_Math.h"
-#include "Screen.h"
-#include "GamesEngineeringBase.h"
+#include "base/GE_Math.h"
+#include "base/Screen.h"
+#include "base/GamesEngineeringBase.h"
 
 namespace GE::practices
 {
     void drawProjectiveTriangle(GamesEngineeringBase::Window &canvas,
                                 const Screen &screen)
     {
-        Triangle tri;
+        Triangle<Vec4> tri;
         tri.v0 = Vec4(0.0f, 0.3f, 1.0f, 1.0f);
         tri.v1 = Vec4(0.3f, -0.3f, 1.0f, 1.0f);
         tri.v2 = Vec4(-0.3f, -0.3f, 1.0f, 1.0f);
@@ -38,7 +38,7 @@ namespace GE::practices
             for (int x = static_cast<int>(bl.x); x <= static_cast<int>(tr.x); ++x)
             {
                 Vec4 p = {static_cast<float>(x), static_cast<float>(y), 0.0f, 0.0f};
-                Vec4 bary = tri.baryCoords(p);
+                Vec4 bary = tri.barycentrics(p);
                 if (bary.x >= 0 && bary.y >= 0 && bary.z >= 0)
                 {
                     // interpolate color.

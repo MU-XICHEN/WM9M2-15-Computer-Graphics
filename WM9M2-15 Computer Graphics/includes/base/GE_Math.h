@@ -43,6 +43,49 @@ public:
 
     float &operator[](int index) { return v[index]; }
     const float &operator[](int index) const { return v[index]; }
+
+    // operators for Vec2
+    Vec2 operator+(const Vec2 &pVec) const
+    {
+        return Vec2(v[0] + pVec.v[0], v[1] + pVec.v[1]);
+    }
+    Vec2 operator-(const Vec2 &pVec) const
+    {
+        return Vec2(v[0] - pVec.v[0], v[1] - pVec.v[1]);
+    }
+    Vec2 operator*(float val) const
+    {
+        return Vec2(v[0] * val, v[1] * val);
+    }
+
+    Vec2 operator/(float val) const
+    {
+        return Vec2(v[0] / val, v[1] / val);
+    }
+    Vec2 &operator+=(const Vec2 &pVec)
+    {
+        v[0] += pVec.v[0];
+        v[1] += pVec.v[1];
+        return *this;
+    }
+    Vec2 &operator-=(const Vec2 &pVec)
+    {
+        v[0] -= pVec.v[0];
+        v[1] -= pVec.v[1];
+        return *this;
+    }
+    Vec2 &operator*=(float val)
+    {
+        v[0] *= val;
+        v[1] *= val;
+        return *this;
+    }
+    Vec2 &operator/=(float val)
+    {
+        v[0] /= val;
+        v[1] /= val;
+        return *this;
+    }
 };
 
 // PDF pp. 10-25.
@@ -182,6 +225,10 @@ public:
     }
 };
 
+inline const Vec3 kWorldRight(1.0f, 0.0f, 0.0f);
+inline const Vec3 kWorldUp(0.0f, 1.0f, 0.0f);
+inline const Vec3 kWorldForward(0.0f, 0.0f, 1.0f);
+
 inline float Dot(const Vec3 &v1, const Vec3 &v2)
 {
     return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
@@ -317,14 +364,21 @@ inline float edgeFunction(const Vec4 &v0, const Vec4 &v1, const Vec4 &p)
     return (p.x - v0.x) * (v1.y - v0.y) - (p.y - v0.y) * (v1.x - v0.x);
 }
 
-// class Triangle
+template <typename T>
 struct Triangle
+{
+    T v0, v1, v2;
+};
+
+// class Triangle specialization for Vec4
+template <>
+struct Triangle<Vec4>
 {
 public:
     Vec4 v0, v1, v2;
 
     // barycentric coordinates
-    Vec4 baryCoords(const Vec4 &p) const
+    Vec4 barycentrics(const Vec4 &p) const
     {
         float area = edgeFunction(v0, v1, v2);
         Vec4 bary;
@@ -334,10 +388,11 @@ public:
         return bary;
     }
 
-    Vec4 baryCoordsInterpolated(const Vec4 &p) const
+    // perspective-correct barycentric coordinates
+    Vec4 perspectiveBarycentrics(const Vec4 &p) const
     {
         Vec4 result;
-        auto bary = baryCoords(p);
+        auto bary = barycentrics(p);
         float dominator = bary.x * v0.w + bary.y * v1.w + bary.z * v2.w;
         result.x = bary.x * v0.w / dominator;
         result.y = bary.y * v1.w / dominator;
