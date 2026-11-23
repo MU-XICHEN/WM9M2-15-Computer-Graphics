@@ -2,7 +2,7 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
-#include <vector>
+#include <memory>
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -30,5 +30,6 @@ public:
     void flushGraphicsQueue();
 
 private:
-    CoreImpl *impl_;
+    // not to copy or move Core
+    std::unique_ptr<CoreImpl> impl_;
 };

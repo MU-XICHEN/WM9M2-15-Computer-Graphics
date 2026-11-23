@@ -20,6 +20,5 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
         core.finishFrame();
     }
-    core.flushGraphicsQueue();
     return 0;
 }

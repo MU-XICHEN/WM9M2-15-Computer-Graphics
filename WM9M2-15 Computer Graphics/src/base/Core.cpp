@@ -1,10 +1,15 @@
 #include "base/Core.h"
+#include <wrl/client.h>
+#include <vector>
+
+using Microsoft::WRL::ComPtr;
 
 extern "C"
 {
     _declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
 }
 
+// Helper class.
 class Barrier
 {
 public:
@@ -24,84 +29,135 @@ public:
 class GPUFence
 {
 public:
-    ID3D12Fence *fence;
-    HANDLE eventHandle;
-    UINT64 value = 0;
+    GPUFence() = default;
+    ~GPUFence()
+    {
+        CloseHandle(eventHandle_);
+        eventHandle_ = nullptr;
+    }
+
+    ComPtr<ID3D12Fence> fence() const { return fence_; }
 
     void create(ID3D12Device5 *device)
     {
-        device->CreateFence(value, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence));
-        eventHandle = CreateEvent(NULL, FALSE, FALSE, NULL);
+        device->CreateFence(value_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
+        eventHandle_ = CreateEvent(NULL, FALSE, FALSE, NULL);
     }
 
     void signal(ID3D12CommandQueue *queue)
     {
-        queue->Signal(fence, ++value);
+        queue->Signal(fence_.Get(), ++value_);
     }
 
     void wait()
     {
-        if (fence->GetCompletedValue() < value)
+        if (fence_->GetCompletedValue() < value_)
         {
-            fence->SetEventOnCompletion(value, eventHandle);
-            WaitForSingleObject(eventHandle, INFINITE);
+            fence_->SetEventOnCompletion(value_, eventHandle_);
+            WaitForSingleObject(eventHandle_, INFINITE);
         }
     }
 
-    ~GPUFence()
-    {
-        CloseHandle(eventHandle);
-        fence->Release();
-    }
+private:
+    ComPtr<ID3D12Fence> fence_;
+    HANDLE eventHandle_ = nullptr;
+    UINT64 value_ = 0;
 };
 
 class CoreImpl
 {
+
+    friend class Core;
+
+private:
+    Core *host_ = nullptr;
+    ComPtr<IDXGIFactory6> factory_;
+
 public:
     explicit CoreImpl(Core *host)
         : host_(host) {}
 
-    int width_;
-    int height_;
-    HWND hwnd_;
-    int bufferCount_ = 2;
-
-    IDXGIAdapter1 *adapter_;
-    ID3D12Device5 *device_;
-    ID3D12CommandQueue *graphicsQueue_;
-    ID3D12CommandQueue *copyQueue_;
-    ID3D12CommandQueue *computeQueue_;
-    IDXGISwapChain3 *swapchain_;
-
-    ID3D12CommandAllocator *graphicsCommandAllocator_[2];
-    ID3D12GraphicsCommandList4 *graphicsCommandList_[2];
-
-    ID3D12DescriptorHeap *backbufferHeap_;
-    ID3D12Resource **backbuffers_;
-
-    GPUFence graphicsQueueFence_[2];
-
-    ID3D12DescriptorHeap *dsvHeap_;
-    ID3D12Resource *dsv_;
-    D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_;
-
-    // viewport and scissor rect
-    D3D12_VIEWPORT viewport_;
-    D3D12_RECT scissorRect_;
+    ~CoreImpl()
+    {
+        flushGraphicsQueue();
+    }
 
     void initialize(HWND hwnd, int width, int height)
+    {
+
+        // create factory
+        CreateDXGIFactory1(IID_PPV_ARGS(&factory_));
+
+        initializeState(hwnd, width, height);
+
+        initializeDevice();
+
+        initializeCommandQueues();
+
+        initSwapchain();
+
+        initializeAllocatorAndCommandLists();
+
+        initBackbuffers();
+
+        initFence();
+
+        initDsv();
+
+        initViewport();
+
+        // release factory.
+        factory_.Reset();
+    }
+
+private:
+    int width_ = 0;
+    int height_ = 0;
+    HWND hwnd_ = nullptr;
+    int bufferCount_ = 2;
+
+    ComPtr<IDXGIAdapter1> adapter_;
+    ComPtr<ID3D12Device5> device_;
+    ComPtr<ID3D12CommandQueue> graphicsQueue_;
+    ComPtr<ID3D12CommandQueue> copyQueue_;
+    ComPtr<ID3D12CommandQueue> computeQueue_;
+    GPUFence graphicsQueueFence_[2];
+    ComPtr<IDXGISwapChain3> swapchain_;
+
+    ComPtr<ID3D12CommandAllocator> graphicsCommandAllocator_[2];
+    ComPtr<ID3D12GraphicsCommandList4> graphicsCommandList_[2];
+
+    ComPtr<ID3D12DescriptorHeap> backbufferHeap_;
+    std::vector<ComPtr<ID3D12Resource>> backbuffers_;
+
+    ComPtr<ID3D12DescriptorHeap> dsvHeap_;
+    ComPtr<ID3D12Resource> dsv_;
+    D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_ = {};
+
+    // viewport and scissor rect
+    D3D12_VIEWPORT viewport_ = {};
+    D3D12_RECT scissorRect_ = {};
+
+    void initFence()
+    {
+        graphicsQueueFence_[0].create(device_.Get());
+        graphicsQueueFence_[1].create(device_.Get());
+    }
+
+    void initializeState(HWND hwnd, int width, int height)
     {
         hwnd_ = hwnd;
         width_ = width;
         height_ = height;
+    }
 
-        // enumetate adapters
-        IDXGIAdapter1 *adapterf = nullptr;
-        std::vector<IDXGIAdapter1 *> adapters;
-        IDXGIFactory6 *factory = nullptr;
-        CreateDXGIFactory1(__uuidof(IDXGIFactory6), (void **)&factory);
+    void initializeDevice()
+    {
+        // enumerate adapters
+        std::vector<ComPtr<IDXGIAdapter1>> adapters;
+        ComPtr<IDXGIAdapter1> adapterf;
         int i = 0;
-        while (factory->EnumAdapters1(i, &adapterf) != DXGI_ERROR_NOT_FOUND)
+        while (factory_->EnumAdapters1(i, adapterf.ReleaseAndGetAddressOf()) != DXGI_ERROR_NOT_FOUND)
         {
             adapters.push_back(adapterf);
             ++i;
@@ -111,7 +167,7 @@ public:
         int useAdapterIndex = 0;
         for (int j = 0; j < adapters.size(); ++j)
         {
-            DXGI_ADAPTER_DESC1 desc;
+            DXGI_ADAPTER_DESC1 desc = {};
             adapters[j]->GetDesc1(&desc);
             if (desc.DedicatedVideoMemory > maxVideoMemory)
             {
@@ -119,11 +175,36 @@ public:
                 useAdapterIndex = j;
             }
         }
-        adapter_ = adapters[useAdapterIndex];
+        if (!adapters.empty())
+        {
+            adapter_ = adapters[useAdapterIndex];
+        }
 
         // device
-        D3D12CreateDevice(adapter_, D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device_));
+        D3D12CreateDevice(adapter_.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device_));
+    }
 
+    void initSwapchain()
+    {
+        // swapchain
+        DXGI_SWAP_CHAIN_DESC1 scDesc = {};
+        scDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        scDesc.Width = width_;
+        scDesc.Height = height_;
+        scDesc.SampleDesc.Count = 1;
+        scDesc.SampleDesc.Quality = 0;
+        scDesc.BufferCount = bufferCount_;
+        scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+        // FLIP_DISCARD: discard the contents of the back buffer after presenting.
+        scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+
+        ComPtr<IDXGISwapChain1> swapchain1;
+        factory_->CreateSwapChainForHwnd(graphicsQueue_.Get(), hwnd_, &scDesc, nullptr, nullptr, &swapchain1);
+        swapchain1.As(&swapchain_);
+    }
+
+    void initializeCommandQueues()
+    {
         // command queues
         D3D12_COMMAND_QUEUE_DESC desc = {};
         desc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
@@ -138,24 +219,10 @@ public:
 
         desc2.Type = D3D12_COMMAND_LIST_TYPE_COMPUTE;
         device_->CreateCommandQueue(&desc2, IID_PPV_ARGS(&computeQueue_));
+    }
 
-        // swapchain
-        DXGI_SWAP_CHAIN_DESC1 scDesc = {};
-        scDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        scDesc.Width = width;
-        scDesc.Height = height;
-        scDesc.SampleDesc.Count = 1;
-        scDesc.SampleDesc.Quality = 0;
-        scDesc.BufferCount = bufferCount_;
-        scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        // FLIP_DISCARD: discard the contents of the back buffer after presenting.
-        scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-
-        IDXGISwapChain1 *swapchain1 = nullptr;
-        factory->CreateSwapChainForHwnd(graphicsQueue_, hwnd, &scDesc, nullptr, nullptr, &swapchain1);
-        swapchain_ = static_cast<IDXGISwapChain3 *>(swapchain1);
-        factory->Release();
-
+    void initializeAllocatorAndCommandLists()
+    {
         // command allocators and command lists for graphics queue
         // allocators store the memory for commands.
         device_->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
@@ -167,19 +234,6 @@ public:
                                         IID_PPV_ARGS(&graphicsCommandAllocator_[1]));
         device_->CreateCommandList1(0, D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_COMMAND_LIST_FLAG_NONE,
                                     IID_PPV_ARGS(&graphicsCommandList_[1]));
-
-        // backbuffers
-        initBackbuffers();
-
-        // fence
-        graphicsQueueFence_[0].create(device_);
-        graphicsQueueFence_[1].create(device_);
-
-        // dsv
-        initDsv();
-
-        // viewport
-        initViewport();
     }
 
     void initBackbuffers()
@@ -193,15 +247,15 @@ public:
         D3D12_CPU_DESCRIPTOR_HANDLE renderTargetViewHandle = backbufferHeap_->GetCPUDescriptorHandleForHeapStart();
         unsigned int renderTargetViewDescriptorSize = device_->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
-        backbuffers_ = new ID3D12Resource *[bufferCount_];
-        for (unsigned int i = 0; i < bufferCount_; i++)
+        backbuffers_.resize(bufferCount_);
+        for (int i = 0; i < bufferCount_; i++)
         {
             swapchain_->GetBuffer(i, IID_PPV_ARGS(&backbuffers_[i]));
             D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = {};
             rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
             rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
             // bind render target view to corresponding slot in the descriptor heap.
-            device_->CreateRenderTargetView(backbuffers_[i], &rtvDesc, renderTargetViewHandle);
+            device_->CreateRenderTargetView(backbuffers_[i].Get(), &rtvDesc, renderTargetViewHandle);
             renderTargetViewHandle.ptr += renderTargetViewDescriptorSize;
         }
     }
@@ -252,7 +306,7 @@ public:
             &depthClearValue,
             IID_PPV_ARGS(&dsv_));
 
-        device_->CreateDepthStencilView(dsv_, &depthStencilDesc, dsvHandle_);
+        device_->CreateDepthStencilView(dsv_.Get(), &depthStencilDesc, dsvHandle_);
     }
 
     void initViewport()
@@ -274,13 +328,13 @@ public:
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
         graphicsCommandAllocator_[frameIndex]->Reset();
-        graphicsCommandList_[frameIndex]->Reset(graphicsCommandAllocator_[frameIndex], nullptr);
+        graphicsCommandList_[frameIndex]->Reset(graphicsCommandAllocator_[frameIndex].Get(), nullptr);
     }
 
     ID3D12GraphicsCommandList4 *getCommandList()
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
-        return graphicsCommandList_[frameIndex];
+        return graphicsCommandList_[frameIndex].Get();
     }
 
     void runCommandList()
@@ -292,7 +346,7 @@ public:
 
     void flushGraphicsQueue()
     {
-        graphicsQueueFence_[0].signal(graphicsQueue_);
+        graphicsQueueFence_[0].signal(graphicsQueue_.Get());
         graphicsQueueFence_[0].wait();
     }
 
@@ -310,7 +364,7 @@ public:
 
         renderTargetViewHandle.ptr += frameIndex * renderTargetViewDescriptorSize;
 
-        Barrier::add(backbuffers_[frameIndex], D3D12_RESOURCE_STATE_PRESENT,
+        Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT,
                      D3D12_RESOURCE_STATE_RENDER_TARGET, getCommandList());
 
         getCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle_);
@@ -328,58 +382,24 @@ public:
     void finishFrame()
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
-        Barrier::add(backbuffers_[frameIndex], D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, getCommandList());
+        Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, getCommandList());
         runCommandList();
-        graphicsQueueFence_[frameIndex].signal(graphicsQueue_);
+        graphicsQueueFence_[frameIndex].signal(graphicsQueue_.Get());
         swapchain_->Present(1, 0);
     }
-
-private:
-    Core *host_;
 };
 
 // Core class implementation
 Core::Core()
-    : impl_(new CoreImpl(this))
-{
-}
+    : impl_(std::make_unique<CoreImpl>(this)) {}
 
-Core::~Core()
-{
-    delete impl_;
-}
+Core::~Core() = default;
 
-void Core::init(HWND hwnd, int width, int height)
-{
-    impl_->initialize(hwnd, width, height);
-}
+void Core::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
 
-void Core::resetCommandLists()
-{
-    impl_->resetCommandLists();
-}
-
-ID3D12GraphicsCommandList4 *Core::getCommandList()
-{
-    return impl_->getCommandList();
-}
-
-void Core::runCommandList()
-{
-    impl_->runCommandList();
-}
-
-void Core::beginFrame()
-{
-    impl_->beginFrame();
-}
-
-void Core::finishFrame()
-{
-    impl_->finishFrame();
-}
-
-void Core::flushGraphicsQueue()
-{
-    impl_->flushGraphicsQueue();
-}
+void Core::resetCommandLists() { impl_->resetCommandLists(); }
+ID3D12GraphicsCommandList4 *Core::getCommandList() { return impl_->getCommandList(); }
+void Core::runCommandList() { impl_->runCommandList(); }
+void Core::beginFrame() { impl_->beginFrame(); }
+void Core::finishFrame() { impl_->finishFrame(); }
+void Core::flushGraphicsQueue() { impl_->flushGraphicsQueue(); }
