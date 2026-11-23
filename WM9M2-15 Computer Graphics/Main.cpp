@@ -1,39 +1,25 @@
-#include "base/GamesEngineeringBase.h"
-#include "base/Screen.h"
-#include "render/RenderCore.h"
+#include "window/Window.h"
+#include "base/Core.h"
+#include <Windows.h>
 
-using namespace std;
-
-int main()
+int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
+    Window window;
+    window.create(1024, 1024, "My Window");
 
-    // initialize canvas
-    GamesEngineeringBase::Window canvas;
-    Screen screen(800, 600);
-    canvas.create(static_cast<unsigned int>(screen.width),
-                  static_cast<unsigned int>(screen.height), "Tiles");
+    Core core;
+    core.init(window.hwnd(), window.width(), window.height());
 
-    // initialize timer
-    GamesEngineeringBase::Timer timer;
-    timer.reset();
-
-    constexpr auto model = GE::GEMModel::Bunny;
-    const auto modelVertices = GE::loadGEMVertices(model);
-
+    // Main loop
     while (true)
     {
-        const float dt = timer.dt();
-        // Check whether window is alive.
-        if (canvas.checkCloseRequested())
+        core.beginFrame();
+
+        if (!window.processMessages())
             break;
 
-        canvas.clear();
-
-        GE::renderGEMCore(canvas, screen, dt, modelVertices);
-
-        // Events like mouse/keyboard are saved in present() by pumpLoop().
-        canvas.present();
+        core.finishFrame();
     }
-
+    core.flushGraphicsQueue();
     return 0;
 }

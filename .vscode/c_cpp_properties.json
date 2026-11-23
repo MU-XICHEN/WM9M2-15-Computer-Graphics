@@ -1,6 +1,6 @@
 {
     "env": {
-        "msvcRoot": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025",
+        "msvcRoot": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231",
         "windowsSdkVersion": "10.0.26100.0",
         "windowsSdkInclude": "${env:ProgramFiles(x86)}/Windows Kits/10/Include/${windowsSdkVersion}",
         "projectRoot": "${workspaceFolder}/WM9M2-15 Computer Graphics",
@@ -36,7 +36,7 @@
             },
             "defines": [
                 "_DEBUG",
-                "_CONSOLE",
+                "_WINDOWS",
                 "UNICODE",
                 "_UNICODE"
             ]
@@ -63,7 +63,7 @@
             },
             "defines": [
                 "NDEBUG",
-                "_CONSOLE",
+                "_WINDOWS",
                 "UNICODE",
                 "_UNICODE"
             ]
@@ -91,7 +91,7 @@
             "defines": [
                 "WIN32",
                 "_DEBUG",
-                "_CONSOLE",
+                "_WINDOWS",
                 "UNICODE",
                 "_UNICODE"
             ]
@@ -119,7 +119,7 @@
             "defines": [
                 "WIN32",
                 "NDEBUG",
-                "_CONSOLE",
+                "_WINDOWS",
                 "UNICODE",
                 "_UNICODE"
             ]
