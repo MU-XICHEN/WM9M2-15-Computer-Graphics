@@ -1,6 +1,6 @@
 #pragma once
 #include <vector>
-#include "base/GE_Math.h"
+#include <GEHeader/GE_Math.h>
 
 namespace GamesEngineeringBase
 {

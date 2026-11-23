@@ -5,7 +5,7 @@
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
     Window window;
-    window.create(1024, 1024, "My Window");
+    window.create(800, 600, "My Window");
 
     Core core;
     core.init(window.hwnd(), window.width(), window.height());

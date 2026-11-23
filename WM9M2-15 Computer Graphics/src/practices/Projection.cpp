@@ -1,5 +1,5 @@
 #include "practices/Projection.h"
-#include "base/GE_Math.h"
+#include <GEHeader/GE_Math.h>
 #include "base/Screen.h"
 #include "base/GamesEngineeringBase.h"
 

@@ -1,6 +1,6 @@
 {
     "env": {
-        "msvcRoot": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231",
+        "msvcRoot": "${env:ProgramFiles}/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.52.37025",
         "windowsSdkVersion": "10.0.26100.0",
         "windowsSdkInclude": "${env:ProgramFiles(x86)}/Windows Kits/10/Include/${windowsSdkVersion}",
         "projectRoot": "${workspaceFolder}/WM9M2-15 Computer Graphics",
@@ -26,6 +26,7 @@
             "cppStandard": "c++20",
             "includePath": [
                 "${projectRoot}/includes",
+                "${projectRoot}/third_party",
                 "${systemIncludePaths}"
             ],
             "browse": {
@@ -53,6 +54,7 @@
             "cppStandard": "c++20",
             "includePath": [
                 "${projectRoot}/includes",
+                "${projectRoot}/third_party",
                 "${systemIncludePaths}"
             ],
             "browse": {
@@ -80,6 +82,7 @@
             "cppStandard": "c++20",
             "includePath": [
                 "${projectRoot}/includes",
+                "${projectRoot}/third_party",
                 "${systemIncludePaths}"
             ],
             "browse": {
@@ -108,6 +111,7 @@
             "cppStandard": "c++20",
             "includePath": [
                 "${projectRoot}/includes",
+                "${projectRoot}/third_party",
                 "${systemIncludePaths}"
             ],
             "browse": {

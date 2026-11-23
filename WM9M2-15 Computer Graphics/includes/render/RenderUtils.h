@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <vector>
 #include "GEM/GEMLoader.h"
-#include "base/GE_Math.h"
+#include <GEHeader/GE_Math.h>
 #include "render/RenderCore.h"
 
 namespace GE
