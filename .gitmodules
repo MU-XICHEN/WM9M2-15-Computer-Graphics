@@ -1,0 +1,3 @@
+[submodule "GEHeader"]
+	path = WM9M2-15 Computer Graphics/includes/GEHeader
+	url = https://github.com/MU-XICHEN/GEHeader.git
