@@ -22,6 +22,7 @@ public:
         rb.Transition.StateBefore = first;
         rb.Transition.StateAfter = second;
         rb.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        // add a barrier command to the commans list.
         commandList->ResourceBarrier(1, &rb);
     }
 };
@@ -131,7 +132,7 @@ private:
     std::vector<ComPtr<ID3D12Resource>> backbuffers_;
 
     ComPtr<ID3D12DescriptorHeap> dsvHeap_;
-    ComPtr<ID3D12Resource> dsv_;
+    ComPtr<ID3D12Resource> dsRes_;
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_ = {};
 
     // viewport and scissor rect
@@ -157,6 +158,7 @@ private:
         std::vector<ComPtr<IDXGIAdapter1>> adapters;
         ComPtr<IDXGIAdapter1> adapterf;
         int i = 0;
+        // ReleaseAndGetAddressOf makes sure the ComPtr of previous adapter is released before getting the new one.
         while (factory_->EnumAdapters1(i, adapterf.ReleaseAndGetAddressOf()) != DXGI_ERROR_NOT_FOUND)
         {
             adapters.push_back(adapterf);
@@ -271,10 +273,10 @@ private:
         device_->CreateDescriptorHeap(&dsvHeapDesc, IID_PPV_ARGS(&dsvHeap_));
         dsvHandle_ = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
 
-        D3D12_DEPTH_STENCIL_VIEW_DESC depthStencilDesc = {};
-        depthStencilDesc.Format = DXGI_FORMAT_D32_FLOAT;
-        depthStencilDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-        depthStencilDesc.Flags = D3D12_DSV_FLAG_NONE;
+        D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = {};
+        dsvDesc.Format = DXGI_FORMAT_D32_FLOAT;                // Each pixel stores a 32-bit float depth value.
+        dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D; // SampleDesc.Count == 1
+        dsvDesc.Flags = D3D12_DSV_FLAG_NONE;
 
         D3D12_CLEAR_VALUE depthClearValue = {};
         depthClearValue.Format = DXGI_FORMAT_D32_FLOAT;
@@ -282,31 +284,37 @@ private:
         depthClearValue.DepthStencil.Stencil = 0;
 
         D3D12_HEAP_PROPERTIES heapprops = {};
+        /**
+         * TYPE_DEFAULT(VRAM): GPU local memory, optimal for GPU access.
+         * TYPE_UPLOAD(RAM): CPU accessible memory, optimal for uploading data to GPU.
+         *  - will copy data from UPLOAD heap to DEFAULT heap for GPU access.
+         * TYPE_READBACK(RAM): CPU accessible memory, optimal for reading data back from GPU.
+         */
         heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
         heapprops.CreationNodeMask = 1;
         heapprops.VisibleNodeMask = 1;
 
-        D3D12_RESOURCE_DESC dsvDesc = {};
-        dsvDesc.Format = DXGI_FORMAT_D32_FLOAT;
-        dsvDesc.Width = width_;
-        dsvDesc.Height = height_;
-        dsvDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        dsvDesc.DepthOrArraySize = 1;
-        dsvDesc.MipLevels = 1;
-        dsvDesc.SampleDesc.Count = 1;
-        dsvDesc.SampleDesc.Quality = 0;
-        dsvDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
-        dsvDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+        D3D12_RESOURCE_DESC dsResDesc = {};
+        dsResDesc.Format = DXGI_FORMAT_D32_FLOAT;
+        dsResDesc.Width = width_;
+        dsResDesc.Height = height_;
+        dsResDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+        dsResDesc.DepthOrArraySize = 1;
+        dsResDesc.MipLevels = 1;
+        dsResDesc.SampleDesc.Count = 1;
+        dsResDesc.SampleDesc.Quality = 0;
+        dsResDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+        dsResDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
 
         device_->CreateCommittedResource(
             &heapprops,
             D3D12_HEAP_FLAG_NONE,
-            &dsvDesc,
+            &dsResDesc,
             D3D12_RESOURCE_STATE_DEPTH_WRITE,
             &depthClearValue,
-            IID_PPV_ARGS(&dsv_));
+            IID_PPV_ARGS(&dsRes_));
 
-        device_->CreateDepthStencilView(dsv_.Get(), &depthStencilDesc, dsvHandle_);
+        device_->CreateDepthStencilView(dsRes_.Get(), &dsvDesc, dsvHandle_);
     }
 
     void initViewport()
@@ -339,13 +347,19 @@ private:
 
     void runCommandList()
     {
-        getCommandList()->Close();
+        getCommandList()->Close(); // control command list state.
         ID3D12CommandList *lists[] = {getCommandList()};
         graphicsQueue_->ExecuteCommandLists(1, lists);
     }
 
     void flushGraphicsQueue()
     {
+        // When exiting(destroying the Core instance), ensure all GPU work is completed before closing the application.
+        // Otherwise, resources like allocator_, backbuffers which are still in use by the GPU
+        // may be released.
+
+        // signal is similar as ExecuteCommandLists which adds a command to the GPU queue.
+        // so what flushGraphicsQueue() does is to add a signal command and wait for its completion.
         graphicsQueueFence_[0].signal(graphicsQueue_.Get());
         graphicsQueueFence_[0].wait();
     }
@@ -364,9 +378,13 @@ private:
 
         renderTargetViewHandle.ptr += frameIndex * renderTargetViewDescriptorSize;
 
+        // control the resource state, eg. only readable or writable at a given time.
+        // STATE_PRESENT: only readable.
+        // STATE_RENDER_TARGET: writable.
         Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT,
                      D3D12_RESOURCE_STATE_RENDER_TARGET, getCommandList());
 
+        // make sure that output results to the correct render/depth targets.
         getCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle_);
 
         float color[4];
@@ -382,6 +400,7 @@ private:
     void finishFrame()
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
+        // transition the writable buffer to readable state for presentation.
         Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, getCommandList());
         runCommandList();
         graphicsQueueFence_[frameIndex].signal(graphicsQueue_.Get());
@@ -395,8 +414,8 @@ Core::Core()
 
 Core::~Core() = default;
 
+// Use CoreImpl to wrap details of Direct3D, providing a simplified interface for Core class.
 void Core::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
-
 void Core::resetCommandLists() { impl_->resetCommandLists(); }
 ID3D12GraphicsCommandList4 *Core::getCommandList() { return impl_->getCommandList(); }
 void Core::runCommandList() { impl_->runCommandList(); }
