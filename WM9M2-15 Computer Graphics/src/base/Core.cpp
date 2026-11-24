@@ -198,6 +198,8 @@ private:
         scDesc.BufferCount = bufferCount_;
         scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
         // FLIP_DISCARD: discard the contents of the back buffer after presenting.
+        // because ClearRenderTargetView in beginFrame will clear the back buffer anyway,
+        // so contents of last frame's back buffer can be discarded.
         scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
         ComPtr<IDXGISwapChain1> swapchain1;
@@ -367,6 +369,10 @@ private:
     void beginFrame()
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
+        /**
+         * ❗Note:
+         * wait() doesn't wait for N-1 frame's signal, but for the N-2 frame's signal.
+         */
         graphicsQueueFence_[frameIndex].wait();
         resetCommandLists();
 
@@ -385,6 +391,7 @@ private:
                      D3D12_RESOURCE_STATE_RENDER_TARGET, getCommandList());
 
         // make sure that output results to the correct render/depth targets.
+        // renderTargetViewHandle specifies the corresponding render target in swap chain.
         getCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle_);
 
         float color[4];
@@ -404,6 +411,7 @@ private:
         Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, getCommandList());
         runCommandList();
         graphicsQueueFence_[frameIndex].signal(graphicsQueue_.Get());
+        // first parameter: 1 -> VSync
         swapchain_->Present(1, 0);
     }
 };
