@@ -1,6 +1,8 @@
-#include "base/Core.h"
-#include <wrl/client.h>
+#include <GEHeader/GE_Math.h>
 #include <vector>
+#include <wrl/client.h>
+
+#include "base/Core.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -70,11 +72,10 @@ class CoreImpl
 
     friend class Core;
 
-private:
+public:
     Core *host_ = nullptr;
     ComPtr<IDXGIFactory6> factory_;
 
-public:
     explicit CoreImpl(Core *host)
         : host_(host) {}
 
@@ -82,7 +83,6 @@ public:
     {
         flushGraphicsQueue();
     }
-
     void initialize(HWND hwnd, int width, int height)
     {
 
@@ -106,6 +106,8 @@ public:
         initDsv();
 
         initViewport();
+
+        initRootSignature();
 
         // release factory.
         factory_.Reset();
@@ -134,6 +136,8 @@ private:
     ComPtr<ID3D12DescriptorHeap> dsvHeap_;
     ComPtr<ID3D12Resource> dsRes_;
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_ = {};
+
+    ID3D12RootSignature *rootSignature_;
 
     // viewport and scissor rect
     D3D12_VIEWPORT viewport_ = {};
@@ -334,6 +338,84 @@ private:
         scissorRect_.bottom = height_;
     }
 
+    void initRootSignature()
+    {
+        D3D12_ROOT_SIGNATURE_DESC desc = {};
+        desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+        ID3DBlob *serialized;
+        ID3DBlob *error;
+        D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
+        device_->CreateRootSignature(0,
+                                     serialized->GetBufferPointer(),
+                                     serialized->GetBufferSize(),
+                                     IID_PPV_ARGS(&rootSignature_));
+        serialized->Release();
+    }
+
+    void uploadResource(ID3D12Resource *dstResource,
+                        const void *data,
+                        unsigned int size,
+                        D3D12_RESOURCE_STATES targetState,
+                        D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint = NULL)
+    {
+        resetCommandLists();
+
+        D3D12_HEAP_PROPERTIES heapProps = {};
+        heapProps.Type = D3D12_HEAP_TYPE_UPLOAD;
+
+        ID3D12Resource *uploadBuffer;
+        D3D12_RESOURCE_DESC bufferDesc = {};
+        bufferDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+        bufferDesc.Width = size;
+        bufferDesc.Height = 1;
+        bufferDesc.DepthOrArraySize = 1;
+        bufferDesc.MipLevels = 1;
+        bufferDesc.SampleDesc.Count = 1;
+        bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+        // create an upload buffer.
+        device_->CreateCommittedResource(&heapProps,
+                                         D3D12_HEAP_FLAG_NONE,
+                                         &bufferDesc,
+                                         D3D12_RESOURCE_STATE_GENERIC_READ,
+                                         NULL,
+                                         IID_PPV_ARGS(&uploadBuffer));
+
+        // copy data to the upload buffer.
+        void *mappeddata = NULL;
+        uploadBuffer->Map(0, NULL, &mappeddata);
+        memcpy(mappeddata, data, size);
+        uploadBuffer->Unmap(0, NULL);
+
+        // add copy commands to the command list.
+        if (texFootprint != NULL)
+        {
+            D3D12_TEXTURE_COPY_LOCATION src = {};
+            src.pResource = uploadBuffer;
+            src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+            src.PlacedFootprint = *texFootprint;
+
+            D3D12_TEXTURE_COPY_LOCATION dst = {};
+            dst.pResource = dstResource;
+            dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            dst.SubresourceIndex = 0;
+
+            getCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
+        }
+        else
+        {
+            getCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
+        }
+
+        Barrier::add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, getCommandList());
+
+        runCommandList();
+
+        flushGraphicsQueue();
+
+        uploadBuffer->Release();
+        uploadBuffer = nullptr;
+    }
+
     void resetCommandLists()
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
@@ -414,6 +496,13 @@ private:
         // first parameter: 1 -> VSync
         swapchain_->Present(1, 0);
     }
+
+    void beginRenderPass()
+    {
+        getCommandList()->RSSetViewports(1, &viewport_);
+        getCommandList()->RSSetScissorRects(1, &scissorRect_);
+        getCommandList()->SetGraphicsRootSignature(rootSignature_);
+    }
 };
 
 // Core class implementation
@@ -430,3 +519,24 @@ void Core::runCommandList() { impl_->runCommandList(); }
 void Core::beginFrame() { impl_->beginFrame(); }
 void Core::finishFrame() { impl_->finishFrame(); }
 void Core::flushGraphicsQueue() { impl_->flushGraphicsQueue(); }
+void Core::uploadResource(ID3D12Resource *dstResource,
+                          const void *data,
+                          unsigned int size,
+                          D3D12_RESOURCE_STATES targetState,
+                          D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint)
+{
+    impl_->uploadResource(dstResource, data, size, targetState, texFootprint);
+}
+
+void Core::beginRenderPass() { impl_->beginRenderPass(); }
+
+// todo: remove.
+ID3D12Device5 *Core::device()
+{
+    return impl_->device_.Get();
+}
+
+ID3D12RootSignature *Core::rootSignature()
+{
+    return impl_->rootSignature_;
+}
