@@ -2,7 +2,7 @@
 #include <vector>
 #include <wrl/client.h>
 
-#include "pipeline/Core.h"
+#include "pipeline/Pipeline.h"
 #include "pipeline/Helpers.h"
 
 using Microsoft::WRL::ComPtr;
@@ -12,23 +12,26 @@ extern "C"
     _declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
 }
 
-// CoreImpl is the implementation class for Core,
-// making sure that core only exports necessary interfaces to the user.
-class CoreImpl
+// PipelineImpl is the implementation class for Pipeline,
+// making sure that pipeline only exports necessary interfaces to the user.
+class PipelineImpl
 {
 
-    friend class Core;
+    friend class Pipeline;
 
 public:
-    Core *host_ = nullptr;
+    Pipeline *host_ = nullptr;
     ComPtr<IDXGIFactory6> factory_;
 
-    explicit CoreImpl(Core *host)
+    explicit PipelineImpl(Pipeline *host)
         : host_(host) {}
 
-    ~CoreImpl()
+    ~PipelineImpl()
     {
-        flushGraphicsQueue();
+        if (graphicsQueue_)
+        {
+            flushGraphicsQueue();
+        }
     }
     void initialize(HWND hwnd, int width, int height)
     {
@@ -112,7 +115,7 @@ private:
         // ReleaseAndGetAddressOf makes sure the ComPtr of previous adapter is released before getting the new one.
         while (factory_->EnumAdapters1(i, adapterf.ReleaseAndGetAddressOf()) != DXGI_ERROR_NOT_FOUND)
         {
-            adapters.push_back(adapterf);
+            adapters.push_back(std::move(adapterf));
             ++i;
         }
         // find best adapter
@@ -297,6 +300,11 @@ private:
                                      serialized->GetBufferSize(),
                                      IID_PPV_ARGS(&rootSignature_));
         serialized->Release();
+        if (error)
+        {
+            OutputDebugStringA((char *)error->GetBufferPointer());
+            error->Release();
+        }
     }
 
     /**
@@ -308,6 +316,12 @@ private:
                         D3D12_RESOURCE_STATES targetState,
                         D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint = NULL)
     {
+        /**
+         * Note:
+         * the state of `dstResource` now is D3D12_RESOURCE_STATE_COPY_DEST(writable),
+         * which is promoted from D3D12_RESOURCE_STATE_COMMON automatically.
+         */
+
         resetCommandLists();
 
         D3D12_HEAP_PROPERTIES heapProps = {};
@@ -331,10 +345,10 @@ private:
                                          NULL,
                                          IID_PPV_ARGS(&uploadBuffer));
 
-        // copy data to the upload buffer.
+        // map the upload buffer to current CPU address space, which allows CPU to write data into it.
         void *mappeddata = NULL;
         uploadBuffer->Map(0, NULL, &mappeddata);
-        memcpy(mappeddata, data, size);
+        memcpy(mappeddata, data, size); // write data to the upload buffer by using mapped pointer(mappeddata).
         uploadBuffer->Unmap(0, NULL);
 
         // add copy commands to the command list.
@@ -350,14 +364,12 @@ private:
             dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
             dst.SubresourceIndex = 0;
 
-            /**
-             * the state of dstResource now is D3D12_RESOURCE_STATE_COPY_DEST(writable),
-             * which is promoted from D3D12_RESOURCE_STATE_COMMON automatically.
-             */
+            // copy texture.
             getCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
         }
         else
         {
+            // copy buffer.
             getCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
         }
 
@@ -395,7 +407,7 @@ private:
 
     void flushGraphicsQueue()
     {
-        // When exiting(destroying the Core instance), ensure all GPU work is completed before closing the application.
+        // When exiting(destroying the Pipeline instance), ensure all GPU work is completed before closing the application.
         // Otherwise, resources like allocator_, backbuffers which are still in use by the GPU
         // may be released.
 
@@ -462,37 +474,31 @@ private:
     }
 };
 
-// Core class implementation
-Core::Core()
-    : impl_(std::make_unique<CoreImpl>(this)) {}
+// Pipeline class implementation
+Pipeline::Pipeline() = default;
+Pipeline::~Pipeline() = default;
 
-Core::~Core() = default;
+void Pipeline::startUp() { impl_ = std::make_unique<PipelineImpl>(this); }
+void Pipeline::shutDown() { impl_.reset(); }
 
-// Use CoreImpl to wrap details of Direct3D, providing a simplified interface for Core class.
-void Core::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
-void Core::resetCommandLists() { impl_->resetCommandLists(); }
-ID3D12GraphicsCommandList4 *Core::getCommandList() { return impl_->getCommandList(); }
-void Core::runCommandList() { impl_->runCommandList(); }
-void Core::beginFrame() { impl_->beginFrame(); }
-void Core::finishFrame() { impl_->finishFrame(); }
-void Core::flushGraphicsQueue() { impl_->flushGraphicsQueue(); }
-void Core::uploadResource(ID3D12Resource *dstResource,
-                          const void *data,
-                          unsigned int size,
-                          D3D12_RESOURCE_STATES targetState,
-                          D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint)
+// Use PipelineImpl to wrap details of Direct3D, providing a simplified interface for Pipeline class.
+ID3D12Device5 *Pipeline::device() { return impl_->device_.Get(); }
+ID3D12RootSignature *Pipeline::rootSignature() { return impl_->rootSignature_.Get(); }
+
+void Pipeline::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
+void Pipeline::resetCommandLists() { impl_->resetCommandLists(); }
+ID3D12GraphicsCommandList4 *Pipeline::getCommandList() { return impl_->getCommandList(); }
+void Pipeline::runCommandList() { impl_->runCommandList(); }
+void Pipeline::beginFrame() { impl_->beginFrame(); }
+void Pipeline::finishFrame() { impl_->finishFrame(); }
+void Pipeline::flushGraphicsQueue() { impl_->flushGraphicsQueue(); }
+void Pipeline::uploadResource(ID3D12Resource *dstResource,
+                              const void *data,
+                              unsigned int size,
+                              D3D12_RESOURCE_STATES targetState,
+                              D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint)
 {
     impl_->uploadResource(dstResource, data, size, targetState, texFootprint);
 }
 
-void Core::beginRenderPass() { impl_->beginRenderPass(); }
-
-ID3D12Device5 *Core::device()
-{
-    return impl_->device_.Get();
-}
-
-ID3D12RootSignature *Core::rootSignature()
-{
-    return impl_->rootSignature_.Get();
-}
+void Pipeline::beginRenderPass() { impl_->beginRenderPass(); }

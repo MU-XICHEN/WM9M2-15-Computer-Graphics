@@ -5,25 +5,30 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 
-#include "pipeline/Core.h"
+#include "base/Singleton.h"
+#include "pipeline/Pipeline.h"
 
 using Microsoft::WRL::ComPtr;
 
-class PSOManager
+class PSOManager : public Singleton
 {
 public:
-    std::unordered_map<std::string, ID3D12PipelineState *> psos;
+    PSOManager() = default;
+    virtual ~PSOManager() = default;
 
-    void createPSO(Core *core, std::string name, ID3DBlob *vs, ID3DBlob *ps, D3D12_INPUT_LAYOUT_DESC layout)
+    void startUp() override { psos_ = std::make_unique<std::unordered_map<std::string, ComPtr<ID3D12PipelineState>>>(); }
+    void shutDown() override { psos_.reset(); }
+
+    void createPSO(const std::string &name, ID3DBlob *vs, ID3DBlob *ps, D3D12_INPUT_LAYOUT_DESC layout)
     {
-        if (psos.find(name) != psos.end())
+        if (psos_->find(name) != psos_->end())
         {
             return;
         }
 
         D3D12_GRAPHICS_PIPELINE_STATE_DESC plDesc = {};
         plDesc.InputLayout = layout;
-        plDesc.pRootSignature = core->rootSignature();
+        plDesc.pRootSignature = g_pipeline.rootSignature();
         plDesc.VS = {vs->GetBufferPointer(), vs->GetBufferSize()};
         plDesc.PS = {ps->GetBufferPointer(), ps->GetBufferSize()};
 
@@ -73,8 +78,8 @@ public:
         plDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
         plDesc.SampleDesc.Count = 1;
 
-        ID3D12PipelineState *pso;
-        HRESULT hr = core->device()
+        ComPtr<ID3D12PipelineState> pso;
+        HRESULT hr = g_pipeline.device()
                          ->CreateGraphicsPipelineState(&plDesc,
                                                        IID_PPV_ARGS(&pso));
 
@@ -84,12 +89,20 @@ public:
             return;
         }
 
-        psos.insert({name, pso});
+        psos_->emplace(name, std::move(pso));
     }
 
-    void bind(Core *core, std::string name)
+    void bind(const std::string &name)
     {
-        auto it = psos[name];
-        core->getCommandList()->SetPipelineState(it);
+        auto it = psos_->find(name);
+        if (it != psos_->end())
+        {
+            g_pipeline.getCommandList()->SetPipelineState(it->second.Get());
+        }
     }
+
+private:
+    std::unique_ptr<std::unordered_map<std::string, ComPtr<ID3D12PipelineState>>> psos_ = nullptr;
 };
+
+extern PSOManager g_pso_manager;

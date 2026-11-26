@@ -31,7 +31,7 @@ public:
         eventHandle_ = nullptr;
     }
 
-    ComPtr<ID3D12Fence> fence() const { return fence_; }
+    ID3D12Fence *fence() const { return fence_.Get(); }
 
     void create(ID3D12Device5 *device)
     {

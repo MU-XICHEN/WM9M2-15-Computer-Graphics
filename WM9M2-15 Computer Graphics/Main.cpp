@@ -1,7 +1,16 @@
 #include <Windows.h>
 #include "window/Window.h"
-#include "pipeline/Core.h"
+#include "pipeline/Pipeline.h"
+#include "pipeline/ShaderManager.h"
+#include "pipeline/PSOManager.h"
 #include "temp/temp.h"
+
+Pipeline g_pipeline;
+ShaderManager g_shader_manager;
+PSOManager g_pso_manager;
+
+void startUpInstances();
+void shutDownInstances();
 
 int WINAPI
 WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
@@ -9,27 +18,53 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
     Window window;
     window.create(800, 600, "My Window");
 
-    Core core;
-    core.init(window.hwnd(), window.width(), window.height());
+    startUpInstances();
 
-    DrawHolder dh;
-    dh.init(&core, "C:\\dev\\Container-WM9M2-ComputerGraphics\\WM9M2-15-Computer-Graphics\\WM9M2-15 Computer Graphics\\resources\\shaders\\shaders.txt");
-
-    while (true)
     {
+        g_pipeline.init(window.hwnd(), window.width(), window.height());
 
-        // record other rendering commands here.
-        if (!window.processMessages())
-            break;
+        DrawHolder dh;
+        if (!dh.init())
+        {
+            shutDownInstances();
+            return 1;
+        }
 
-        // wait for previous commands to complete, and
-        // reset command lists for the new frame.
-        core.beginFrame();
+        while (true)
+        {
 
-        dh.draw(&core);
+            // record other rendering commands here.
+            if (!window.processMessages())
+                break;
 
-        // run the command list and present the frame.
-        core.finishFrame();
+            // wait for previous commands to complete, and
+            // reset command lists for the new frame.
+            g_pipeline.beginFrame();
+
+            dh.draw();
+
+            // run the command list and present the frame.
+            g_pipeline.finishFrame();
+        }
+
+        // make sure all GPU work is finished before shutting down.
+        g_pipeline.flushGraphicsQueue();
     }
+
+    shutDownInstances();
     return 0;
+}
+
+void startUpInstances()
+{
+    g_pipeline.startUp();
+    g_shader_manager.startUp();
+    g_pso_manager.startUp();
+}
+
+void shutDownInstances()
+{
+    g_pso_manager.shutDown();
+    g_shader_manager.shutDown();
+    g_pipeline.shutDown();
 }

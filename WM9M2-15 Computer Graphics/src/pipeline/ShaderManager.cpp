@@ -1,0 +1,131 @@
+#include "pipeline/ShaderManager.h"
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <utility>
+
+using Microsoft::WRL::ComPtr;
+
+namespace
+{
+    bool compileShader(const std::filesystem::path &txtPath, const char *entry, const char *target,
+                       ComPtr<ID3DBlob> &bytecode);
+}
+
+void ShaderManager::startUp()
+{
+    shaders_ = std::make_unique<std::unordered_map<std::string, ComPtr<ID3DBlob>>>();
+}
+
+void ShaderManager::shutDown()
+{
+    shaders_.reset();
+}
+
+ID3DBlob *ShaderManager::loadCso(const std::string &key, const std::string &path)
+{
+    std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
+    if (!std::filesystem::exists(csoPath))
+    {
+        return nullptr;
+    }
+
+    ComPtr<ID3DBlob> shader;
+    HRESULT hr = D3DReadFileToBlob(csoPath.c_str(), shader.ReleaseAndGetAddressOf());
+    if (FAILED(hr))
+    {
+        return nullptr;
+    }
+
+    auto result = shaders_->emplace(key, std::move(shader));
+    return result.first->second.Get();
+}
+
+ID3DBlob *ShaderManager::load(ShaderType type, const std::string &inputName, const std::string &path)
+{
+    const std::string name = std::filesystem::path(inputName).stem().string();
+    const std::string key = name + "_" + (type == ShaderType::Vertex ? "vs" : "ps");
+    // Check if the shader is already loaded.
+    if (ID3DBlob *shader = get(key))
+    {
+        return shader;
+    }
+
+    // Check if the compiled shader object (CSO) file exists and load it.
+    if (ID3DBlob *shader = loadCso(key, path))
+    {
+        return shader;
+    }
+
+    // At last, compile the shader from the source file and save it as a CSO.
+    std::filesystem::path filePath = std::filesystem::path(path) / inputName;
+    ComPtr<ID3DBlob> shader;
+    switch (type)
+    {
+    case ShaderType::Vertex:
+        if (!compileShader(filePath, "VS", "vs_5_0", shader))
+            return nullptr;
+        break;
+    case ShaderType::Pixel:
+        if (!compileShader(filePath, "PS", "ps_5_0", shader))
+            return nullptr;
+        break;
+    }
+
+    std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
+    D3DWriteBlobToFile(shader.Get(), csoPath.c_str(), TRUE);
+
+    auto result = shaders_->emplace(key, std::move(shader));
+    return result.first->second.Get();
+}
+
+ID3DBlob *ShaderManager::get(const std::string &key) const
+{
+    auto it = shaders_->find(key);
+    return it != shaders_->end() ? it->second.Get() : nullptr;
+}
+
+namespace
+{
+    bool compileShader(const std::filesystem::path &txtPath, const char *entry, const char *target,
+                       ComPtr<ID3DBlob> &bytecode)
+    {
+        std::string filePath = txtPath.string();
+        std::ifstream txtFile(txtPath, std::ios::binary);
+        if (!txtFile.is_open())
+        {
+            std::string message = "Failed to open shader file: " + filePath;
+            MessageBoxA(NULL, message.c_str(), "Shader Error", MB_OK);
+            return false;
+        }
+
+        std::stringstream buffer;
+        buffer << txtFile.rdbuf();
+        if (txtFile.bad())
+        {
+            std::string message = "Failed to read shader file: " + filePath;
+            MessageBoxA(NULL, message.c_str(), "Shader Error", MB_OK);
+            return false;
+        }
+        std::string source = buffer.str();
+
+        ComPtr<ID3DBlob> status;
+        HRESULT hr = D3DCompile(source.data(), source.size(), filePath.c_str(), NULL,
+                                D3D_COMPILE_STANDARD_FILE_INCLUDE, entry, target, 0, 0,
+                                bytecode.ReleaseAndGetAddressOf(), status.GetAddressOf());
+        if (FAILED(hr))
+        {
+            std::string message = "Failed to compile shader: " + filePath + " (" + entry + ")";
+            if (status)
+            {
+                message += "\n";
+                message += static_cast<const char *>(status->GetBufferPointer());
+            }
+            MessageBoxA(NULL, message.c_str(), "Shader Compilation Error", MB_OK);
+            return false;
+        }
+
+        return true;
+    }
+}

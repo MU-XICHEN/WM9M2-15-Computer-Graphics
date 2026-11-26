@@ -4,6 +4,8 @@
 #include <d3dcompiler.h>
 #include <memory>
 
+#include "base/Singleton.h"
+
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
@@ -13,21 +15,22 @@
  * eg. IID_PPV_ARGS(&adapter_)
  */
 
-class CoreImpl;
+class PipelineImpl;
 
 // Implementation for pipeline.
-class Core
+class Pipeline : public Singleton
 {
 
-    friend class ScreenSpaceTriangle;
-
 public:
-    Core();
-    ~Core();
+    Pipeline();
+    virtual ~Pipeline();
+
+    void startUp() override;
+    void shutDown() override;
 
     void init(HWND hwnd, int width, int height);
-    void resetCommandLists();
     ID3D12GraphicsCommandList4 *getCommandList();
+    void resetCommandLists();
     void runCommandList();
     void beginFrame();
     void finishFrame();
@@ -43,6 +46,7 @@ public:
     ID3D12Device5 *device();
 
 private:
-    // not to copy or move Core
-    std::unique_ptr<CoreImpl> impl_;
+    std::unique_ptr<PipelineImpl> impl_ = nullptr;
 };
+
+extern Pipeline g_pipeline;
