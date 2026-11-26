@@ -2,7 +2,8 @@
 #include <vector>
 #include <wrl/client.h>
 
-#include "base/Core.h"
+#include "pipeline/Core.h"
+#include "pipeline/Helpers.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -11,62 +12,8 @@ extern "C"
     _declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
 }
 
-// Helper class.
-class Barrier
-{
-public:
-    static void add(ID3D12Resource *res, D3D12_RESOURCE_STATES first,
-                    D3D12_RESOURCE_STATES second, ID3D12GraphicsCommandList4 *commandList)
-    {
-        D3D12_RESOURCE_BARRIER rb = {};
-        rb.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-        rb.Transition.pResource = res;
-        rb.Transition.StateBefore = first;
-        rb.Transition.StateAfter = second;
-        rb.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        // add a barrier command to the commans list.
-        commandList->ResourceBarrier(1, &rb);
-    }
-};
-
-class GPUFence
-{
-public:
-    GPUFence() = default;
-    ~GPUFence()
-    {
-        CloseHandle(eventHandle_);
-        eventHandle_ = nullptr;
-    }
-
-    ComPtr<ID3D12Fence> fence() const { return fence_; }
-
-    void create(ID3D12Device5 *device)
-    {
-        device->CreateFence(value_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
-        eventHandle_ = CreateEvent(NULL, FALSE, FALSE, NULL);
-    }
-
-    void signal(ID3D12CommandQueue *queue)
-    {
-        queue->Signal(fence_.Get(), ++value_);
-    }
-
-    void wait()
-    {
-        if (fence_->GetCompletedValue() < value_)
-        {
-            fence_->SetEventOnCompletion(value_, eventHandle_);
-            WaitForSingleObject(eventHandle_, INFINITE);
-        }
-    }
-
-private:
-    ComPtr<ID3D12Fence> fence_;
-    HANDLE eventHandle_ = nullptr;
-    UINT64 value_ = 0;
-};
-
+// CoreImpl is the implementation class for Core,
+// making sure that core only exports necessary interfaces to the user.
 class CoreImpl
 {
 
@@ -137,7 +84,7 @@ private:
     ComPtr<ID3D12Resource> dsRes_;
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_ = {};
 
-    ID3D12RootSignature *rootSignature_;
+    ComPtr<ID3D12RootSignature> rootSignature_;
 
     // viewport and scissor rect
     D3D12_VIEWPORT viewport_ = {};
@@ -352,6 +299,9 @@ private:
         serialized->Release();
     }
 
+    /**
+     * Uploads data from CPU memory to a GPU resource.
+     */
     void uploadResource(ID3D12Resource *dstResource,
                         const void *data,
                         unsigned int size,
@@ -372,6 +322,7 @@ private:
         bufferDesc.MipLevels = 1;
         bufferDesc.SampleDesc.Count = 1;
         bufferDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
         // create an upload buffer.
         device_->CreateCommittedResource(&heapProps,
                                          D3D12_HEAP_FLAG_NONE,
@@ -399,6 +350,10 @@ private:
             dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
             dst.SubresourceIndex = 0;
 
+            /**
+             * the state of dstResource now is D3D12_RESOURCE_STATE_COPY_DEST(writable),
+             * which is promoted from D3D12_RESOURCE_STATE_COMMON automatically.
+             */
             getCommandList()->CopyTextureRegion(&dst, 0, 0, 0, &src, NULL);
         }
         else
@@ -406,6 +361,8 @@ private:
             getCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
         }
 
+        // transition resource's state, eg. to XXX_VERTEX_AND_CONSTANT_BUFFER(read only),
+        // which tells the GPU that the resource is ready for the next usage.
         Barrier::add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, getCommandList());
 
         runCommandList();
@@ -501,7 +458,7 @@ private:
     {
         getCommandList()->RSSetViewports(1, &viewport_);
         getCommandList()->RSSetScissorRects(1, &scissorRect_);
-        getCommandList()->SetGraphicsRootSignature(rootSignature_);
+        getCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
     }
 };
 
@@ -530,7 +487,6 @@ void Core::uploadResource(ID3D12Resource *dstResource,
 
 void Core::beginRenderPass() { impl_->beginRenderPass(); }
 
-// todo: remove.
 ID3D12Device5 *Core::device()
 {
     return impl_->device_.Get();
@@ -538,5 +494,5 @@ ID3D12Device5 *Core::device()
 
 ID3D12RootSignature *Core::rootSignature()
 {
-    return impl_->rootSignature_;
+    return impl_->rootSignature_.Get();
 }
