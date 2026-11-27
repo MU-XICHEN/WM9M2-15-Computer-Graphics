@@ -68,6 +68,7 @@ private:
     int height_ = 0;
     HWND hwnd_ = nullptr;
     int bufferCount_ = 2;
+    float clearColor_[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 
     ComPtr<IDXGIAdapter1> adapter_;
     ComPtr<ID3D12Device5> device_;
@@ -479,13 +480,7 @@ private:
         // renderTargetViewHandle specifies the corresponding render target in swap chain.
         getCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle_);
 
-        float color[4];
-        color[0] = 0;
-        color[1] = 0;
-        color[2] = 1.0;
-        color[3] = 1.0;
-
-        getCommandList()->ClearRenderTargetView(renderTargetViewHandle, color, 0, NULL);
+        getCommandList()->ClearRenderTargetView(renderTargetViewHandle, clearColor_, 0, NULL);
         getCommandList()->ClearDepthStencilView(dsvHandle_, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, NULL);
     }
 
@@ -537,3 +532,11 @@ void Pipeline::uploadResource(ID3D12Resource *dstResource,
 }
 
 void Pipeline::beginRenderPass() { impl_->beginRenderPass(); }
+
+void Pipeline::setClearColor(float r, float g, float b, float a)
+{
+    impl_->clearColor_[0] = r;
+    impl_->clearColor_[1] = g;
+    impl_->clearColor_[2] = b;
+    impl_->clearColor_[3] = a;
+}

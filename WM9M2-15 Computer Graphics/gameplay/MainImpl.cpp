@@ -6,6 +6,7 @@
 #include "pipeline/ShaderManager.h"
 #include "pipeline/PSOManager.h"
 #include "Temp.h"
+#include "GameScene.h"
 
 using namespace std::chrono;
 
@@ -74,6 +75,33 @@ namespace MainImpl
     // game loop for the main application.
     int gameloop()
     {
+        Window window;
+        window.create(1024, 768, "Rhythm Game");
+
+        startUpInstances();
+
+        {
+            g_pipeline.init(window.hwnd(), window.width(), window.height());
+
+            GameScene scene;
+            if (!scene.init(window.width(), window.height()))
+            {
+                shutDownInstances();
+                return EXIT_FAILURE;
+            }
+
+            while (window.processMessages())
+            {
+                g_pipeline.beginFrame();
+                scene.draw();
+                g_pipeline.finishFrame();
+            }
+
+            g_pipeline.flushGraphicsQueue();
+        }
+
+        shutDownInstances();
+        return EXIT_SUCCESS;
     }
 }
 

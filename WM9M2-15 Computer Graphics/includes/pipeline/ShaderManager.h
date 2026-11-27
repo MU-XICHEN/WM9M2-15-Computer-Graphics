@@ -12,6 +12,10 @@
 
 using Microsoft::WRL::ComPtr;
 
+/**
+ * Note:
+ * if shader txts are changed, the corresponding CSO files need to be regenerated(delete them).
+ */
 class ShaderManager : public Singleton
 {
 public:

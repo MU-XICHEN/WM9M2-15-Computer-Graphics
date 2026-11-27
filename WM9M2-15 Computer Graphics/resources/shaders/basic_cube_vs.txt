@@ -1,0 +1,23 @@
+cbuffer Transform : register(b0)
+{
+    row_major float4x4 world;
+    row_major float4x4 viewProj;
+};
+
+struct VS_INPUT
+{
+    float3 Pos : POSITION;
+    float3 Normal : NORMAL;
+};
+
+struct PS_INPUT
+{
+    float4 Pos : SV_POSITION;
+};
+
+PS_INPUT VS(VS_INPUT input)
+{
+    PS_INPUT output;
+    output.Pos = mul(viewProj, mul(world, float4(input.Pos, 1.0f)));
+    return output;
+}
