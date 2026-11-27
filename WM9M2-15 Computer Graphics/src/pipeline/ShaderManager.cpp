@@ -1,9 +1,9 @@
-#include "pipeline/ShaderManager.h"
-
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <utility>
+
+#include "pipeline/ShaderManager.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -15,7 +15,7 @@ namespace
 
 void ShaderManager::startUp()
 {
-    shaders_ = std::make_unique<std::unordered_map<std::string, ComPtr<ID3DBlob>>>();
+    shaders_ = std::make_unique<std::unordered_map<std::string, Shader>>();
 }
 
 void ShaderManager::shutDown()
@@ -23,7 +23,7 @@ void ShaderManager::shutDown()
     shaders_.reset();
 }
 
-ID3DBlob *ShaderManager::loadCso(const std::string &key, const std::string &path)
+Shader *ShaderManager::loadCso(ShaderType type, const std::string &key, const std::string &path)
 {
     std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
     if (!std::filesystem::exists(csoPath))
@@ -31,59 +31,63 @@ ID3DBlob *ShaderManager::loadCso(const std::string &key, const std::string &path
         return nullptr;
     }
 
-    ComPtr<ID3DBlob> shader;
-    HRESULT hr = D3DReadFileToBlob(csoPath.c_str(), shader.ReleaseAndGetAddressOf());
+    ComPtr<ID3DBlob> bytecode;
+    HRESULT hr = D3DReadFileToBlob(csoPath.c_str(), bytecode.GetAddressOf());
     if (FAILED(hr))
     {
         return nullptr;
     }
 
+    Shader shader(type, std::move(bytecode));
+    shader.reflect();
     auto result = shaders_->emplace(key, std::move(shader));
-    return result.first->second.Get();
+    return &result.first->second;
 }
 
-ID3DBlob *ShaderManager::load(ShaderType type, const std::string &inputName, const std::string &path)
+Shader *ShaderManager::load(ShaderType type, const std::string &inputName, const std::string &path)
 {
     const std::string name = std::filesystem::path(inputName).stem().string();
     const std::string key = name + "_" + (type == ShaderType::Vertex ? "vs" : "ps");
     // Check if the shader is already loaded.
-    if (ID3DBlob *shader = get(key))
+    if (Shader *shader = get(key))
     {
         return shader;
     }
 
     // Check if the compiled shader object (CSO) file exists and load it.
-    if (ID3DBlob *shader = loadCso(key, path))
+    if (Shader *shader = loadCso(type, key, path))
     {
         return shader;
     }
 
     // At last, compile the shader from the source file and save it as a CSO.
     std::filesystem::path filePath = std::filesystem::path(path) / inputName;
-    ComPtr<ID3DBlob> shader;
+    ComPtr<ID3DBlob> bytecode;
     switch (type)
     {
     case ShaderType::Vertex:
-        if (!compileShader(filePath, "VS", "vs_5_0", shader))
+        if (!compileShader(filePath, "VS", "vs_5_0", bytecode))
             return nullptr;
         break;
     case ShaderType::Pixel:
-        if (!compileShader(filePath, "PS", "ps_5_0", shader))
+        if (!compileShader(filePath, "PS", "ps_5_0", bytecode))
             return nullptr;
         break;
     }
 
     std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
-    D3DWriteBlobToFile(shader.Get(), csoPath.c_str(), TRUE);
+    D3DWriteBlobToFile(bytecode.Get(), csoPath.c_str(), TRUE);
 
+    Shader shader(type, std::move(bytecode));
+    shader.reflect();
     auto result = shaders_->emplace(key, std::move(shader));
-    return result.first->second.Get();
+    return &result.first->second;
 }
 
-ID3DBlob *ShaderManager::get(const std::string &key) const
+Shader *ShaderManager::get(const std::string &key) const
 {
     auto it = shaders_->find(key);
-    return it != shaders_->end() ? it->second.Get() : nullptr;
+    return it != shaders_->end() ? &it->second : nullptr;
 }
 
 namespace

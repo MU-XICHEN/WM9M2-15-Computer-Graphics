@@ -1,0 +1,106 @@
+#include "pipeline/Shader.h"
+#include "pipeline/Pipeline.h"
+
+#include <stdexcept>
+#include <utility>
+
+Shader::Shader(ShaderType type, ComPtr<ID3DBlob> bytecode)
+    : type_(type), bytecode_(std::move(bytecode)) {}
+
+ID3DBlob *Shader::bytecode() const
+{
+    return bytecode_.Get();
+}
+
+ShaderType Shader::type() const
+{
+    return type_;
+}
+
+void Shader::reflect()
+{
+    ComPtr<ID3D12ShaderReflection> reflection;
+    HRESULT hr = D3DReflect(bytecode_->GetBufferPointer(), bytecode_->GetBufferSize(), IID_PPV_ARGS(&reflection));
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to reflect shader");
+    }
+
+    D3D12_SHADER_DESC desc = {};
+    hr = reflection->GetDesc(&desc);
+    if (FAILED(hr))
+    {
+        throw std::runtime_error("Failed to read shader description");
+    }
+
+    for (unsigned int i = 0; i < desc.ConstantBuffers; ++i)
+    {
+        ID3D12ShaderReflectionConstantBuffer *cb = reflection->GetConstantBufferByIndex(i);
+        D3D12_SHADER_BUFFER_DESC cbDesc = {};
+        hr = cb->GetDesc(&cbDesc);
+        if (FAILED(hr))
+        {
+            throw std::runtime_error("Failed to reflect constant buffer");
+        }
+
+        ConstantBuffer buffer;
+        // create a constant buffer which describes the layout of the shader's constant buffer.
+        for (unsigned int j = 0; j < cbDesc.Variables; ++j)
+        {
+            // iterate each variable in the constant buffer.
+            D3D12_SHADER_VARIABLE_DESC vDesc = {};
+            hr = cb->GetVariableByIndex(j)->GetDesc(&vDesc);
+            if (FAILED(hr))
+            {
+                throw std::runtime_error("Failed to reflect constant buffer variable");
+            }
+
+            ConstantBufferVariable bufferVariable = {vDesc.StartOffset, vDesc.Size};
+            buffer.insertCbData(vDesc.Name, bufferVariable);
+        }
+        buffer.setName(cbDesc.Name);
+        buffer.init(cbDesc.Size);
+        constantBuffers_.push_back(std::move(buffer));
+    }
+}
+
+void Shader::updateConstant(const std::string &cbName, const std::string &varName, const void *data)
+{
+    for (auto &cb : constantBuffers_)
+    {
+        if (cb.name() == cbName)
+        {
+            cb.update(varName, data);
+        }
+    }
+}
+
+void Shader::updateConstant(const std::string &varName, const void *data)
+{
+    for (auto &cb : constantBuffers_)
+    {
+        cb.update(varName, data);
+    }
+}
+
+void Shader::apply()
+{
+    // rootIndex corresponds to parameter index in the root signature.
+    const unsigned int rootIndex = type_ == ShaderType::Vertex ? 0 : 1;
+
+    for (auto &cb : constantBuffers_)
+    {
+        // vertex shader uses slot 0, pixel shader uses slot 1
+        g_pipeline.getCommandList()->SetGraphicsRootConstantBufferView(rootIndex, cb.getGPUAddress());
+
+        /**
+         * With double buffering, wait() in beginFrame() waits for frame N-2, not frame N-1.
+         *
+         * This means the GPU may not have finished drawing frame N-1 yet (or read its CB data).
+         * If frame N writes to the same memory slot, it will overwrite the data for frame N-1.
+         * So we call cb.next() to update offsetIndex_ and move to a new slot.
+         */
+
+        cb.next();
+    }
+}

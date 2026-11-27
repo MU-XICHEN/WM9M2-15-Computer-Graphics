@@ -290,10 +290,24 @@ private:
 
     void initRootSignature()
     {
+        std::vector<D3D12_ROOT_PARAMETER> parameters(2);
+        parameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+        parameters[0].Descriptor.ShaderRegister = 0;
+        parameters[0].Descriptor.RegisterSpace = 0;
+        parameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+
+        parameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+        parameters[1].Descriptor.ShaderRegister = 0;
+        parameters[1].Descriptor.RegisterSpace = 0;
+        parameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
         D3D12_ROOT_SIGNATURE_DESC desc = {};
+        desc.NumParameters = static_cast<UINT>(parameters.size());
+        desc.pParameters = parameters.data();
         desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
-        ID3DBlob *serialized;
-        ID3DBlob *error;
+
+        ID3DBlob *serialized = nullptr;
+        ID3DBlob *error = nullptr;
         D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
         device_->CreateRootSignature(0,
                                      serialized->GetBufferPointer(),
@@ -392,6 +406,11 @@ private:
         graphicsCommandList_[frameIndex]->Reset(graphicsCommandAllocator_[frameIndex].Get(), nullptr);
     }
 
+    unsigned int frameIndex()
+    {
+        return swapchain_->GetCurrentBackBufferIndex();
+    }
+
     ID3D12GraphicsCommandList4 *getCommandList()
     {
         unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
@@ -484,6 +503,7 @@ void Pipeline::shutDown() { impl_.reset(); }
 // Use PipelineImpl to wrap details of Direct3D, providing a simplified interface for Pipeline class.
 ID3D12Device5 *Pipeline::device() { return impl_->device_.Get(); }
 ID3D12RootSignature *Pipeline::rootSignature() { return impl_->rootSignature_.Get(); }
+unsigned int Pipeline::frameIndex() { return impl_->frameIndex(); }
 
 void Pipeline::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
 void Pipeline::resetCommandLists() { impl_->resetCommandLists(); }

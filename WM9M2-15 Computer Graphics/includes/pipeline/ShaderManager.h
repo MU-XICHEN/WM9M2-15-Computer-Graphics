@@ -6,16 +6,11 @@
 #include <memory>
 
 #include "base/Singleton.h"
+#include "pipeline/Shader.h"
 
 #pragma comment(lib, "d3dcompiler.lib")
 
 using Microsoft::WRL::ComPtr;
-
-enum class ShaderType
-{
-    Vertex,
-    Pixel
-};
 
 class ShaderManager : public Singleton
 {
@@ -26,12 +21,12 @@ public:
     void startUp() override;
     void shutDown() override;
 
-    ID3DBlob *load(ShaderType type, const std::string &name, const std::string &path);
+    Shader *load(ShaderType type, const std::string &inputName, const std::string &path);
 
 private:
-    ID3DBlob *loadCso(const std::string &key, const std::string &path);
-    ID3DBlob *get(const std::string &key) const;
-    std::unique_ptr<std::unordered_map<std::string, ComPtr<ID3DBlob>>> shaders_ = nullptr;
+    Shader *loadCso(ShaderType type, const std::string &key, const std::string &path);
+    Shader *get(const std::string &key) const;
+    std::unique_ptr<std::unordered_map<std::string, Shader>> shaders_ = nullptr;
 };
 
 extern ShaderManager g_shader_manager;

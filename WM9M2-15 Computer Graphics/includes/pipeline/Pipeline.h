@@ -44,6 +44,7 @@ public:
 
     ID3D12RootSignature *rootSignature();
     ID3D12Device5 *device();
+    unsigned int frameIndex();
 
 private:
     std::unique_ptr<PipelineImpl> impl_ = nullptr;

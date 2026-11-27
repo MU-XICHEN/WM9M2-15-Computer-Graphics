@@ -1,5 +1,6 @@
 #pragma once
-#include <string>
+#include <cmath>
+#include <numbers>
 #include <GEHeader/GE_Math.h>
 #include "pipeline/Pipeline.h"
 #include "pipeline/PSOManager.h"
@@ -71,13 +72,16 @@ class DrawHolder
 {
 public:
     ScreenSpaceTriangle prim;
+    Shader *vs_shader_ = nullptr;
+    Shader *ps_shader_ = nullptr;
+    float time_ = 0.0f;
 
     bool init()
     {
-        ID3DBlob *vs_shader = g_shader_manager.load(ShaderType::Vertex, "triangle_shader.txt", "resources/shaders/");
-        ID3DBlob *ps_shader = g_shader_manager.load(ShaderType::Pixel, "triangle_shader.txt", "resources/shaders/");
+        vs_shader_ = g_shader_manager.load(ShaderType::Vertex, "triangle_vs.txt", "resources/shaders/");
+        ps_shader_ = g_shader_manager.load(ShaderType::Pixel, "pulse_ps.txt", "resources/shaders/");
 
-        if (!vs_shader || !ps_shader)
+        if (!vs_shader_ || !ps_shader_)
             return false;
 
         PRIM_VERTEX vertices[3];
@@ -90,14 +94,22 @@ public:
 
         prim.init(vertices, sizeof(PRIM_VERTEX), 3);
 
-        g_pso_manager.createPSO("Triangle", vs_shader, ps_shader, prim.inputLayoutDesc);
+        g_pso_manager.createPSO("Triangle", vs_shader_->bytecode(), ps_shader_->bytecode(), prim.inputLayoutDesc);
         return true;
     }
 
-    void draw()
+    void draw(float dt, int width, int height)
     {
+        time_ += dt;
+
         g_pipeline.beginRenderPass();
-        g_pso_manager.bind("Triangle");
+        g_pso_manager.bind("Triangle"); // set pso.
+        // vs shader
+        vs_shader_->apply();
+
+        // ps shader
+        ps_shader_->updateConstant("time", &time_);
+        ps_shader_->apply();
         prim.draw();
     }
 };
