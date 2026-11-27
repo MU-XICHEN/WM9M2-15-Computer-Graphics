@@ -1,6 +1,4 @@
 #pragma once
-#include <cmath>
-#include <numbers>
 #include <GEHeader/GE_Math.h>
 #include "pipeline/Pipeline.h"
 #include "pipeline/PSOManager.h"
