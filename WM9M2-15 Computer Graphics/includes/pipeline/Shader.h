@@ -25,6 +25,13 @@ public:
     void updateConstant(const std::string &cbName, const std::string &varName, const void *data);
     void updateConstant(const std::string &varName, const void *data);
     void apply();
+
+    /**
+     * reflect() only fetch the layout of the shader's constant buffers,
+     * after which shader's constantBuffers_ doesn't handle the actual GPU resource binding, only describes the layout.
+     *
+     * Should be updated by cb's updateConstant() method, and then attach to a slot by SetGraphicsRootConstantBufferView(...).
+     */
     void reflect();
 
 private:

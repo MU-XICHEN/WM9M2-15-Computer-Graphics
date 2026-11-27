@@ -23,6 +23,7 @@ ConstantBuffer &ConstantBuffer::operator=(ConstantBuffer &&other) noexcept
         cbSizeInBytes_ = other.cbSizeInBytes_;
         maxDrawCalls_ = other.maxDrawCalls_;
         offsetIndex_ = other.offsetIndex_;
+        bindPoint_ = other.bindPoint_;
 
         name_ = std::move(other.name_);
         constantBufferData_ = std::move(other.constantBufferData_);

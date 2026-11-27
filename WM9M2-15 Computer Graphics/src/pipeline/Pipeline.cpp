@@ -290,16 +290,31 @@ private:
 
     void initRootSignature()
     {
-        std::vector<D3D12_ROOT_PARAMETER> parameters(2);
-        parameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-        parameters[0].Descriptor.ShaderRegister = 0;
-        parameters[0].Descriptor.RegisterSpace = 0;
-        parameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
 
-        parameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-        parameters[1].Descriptor.ShaderRegister = 0;
-        parameters[1].Descriptor.RegisterSpace = 0;
-        parameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+        /**
+         * slotCount defines the total number of root parameters,
+         * while the amount of registers per shader stage is defined by CB_VS_SLOT_COUNT or CB_PS_SLOT_COUNT,
+         * which means registerCount <= slotCount for each shader stage individually.
+         */
+        unsigned slotCount = CB_VS_SLOT_COUNT + CB_PS_SLOT_COUNT;
+        std::vector<D3D12_ROOT_PARAMETER> parameters(slotCount);
+
+        for (unsigned i = 0; i < CB_VS_SLOT_COUNT; ++i)
+        {
+            parameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+            parameters[i].Descriptor.ShaderRegister = i;
+            parameters[i].Descriptor.RegisterSpace = 0;
+            parameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+        }
+
+        unsigned int offset = CB_VS_SLOT_COUNT;
+        for (unsigned i = 0; i < CB_PS_SLOT_COUNT; ++i)
+        {
+            parameters[offset + i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+            parameters[offset + i].Descriptor.ShaderRegister = i;
+            parameters[offset + i].Descriptor.RegisterSpace = 0;
+            parameters[offset + i].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+        }
 
         D3D12_ROOT_SIGNATURE_DESC desc = {};
         desc.NumParameters = static_cast<UINT>(parameters.size());

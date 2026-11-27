@@ -39,9 +39,20 @@ void Shader::reflect()
         D3D12_SHADER_BUFFER_DESC cbDesc = {};
         hr = cb->GetDesc(&cbDesc);
         if (FAILED(hr))
-        {
             throw std::runtime_error("Failed to reflect constant buffer");
-        }
+
+        D3D12_SHADER_INPUT_BIND_DESC bindDesc = {};
+        hr = reflection->GetResourceBindingDescByName(cbDesc.Name, &bindDesc);
+
+        if (FAILED(hr))
+            throw std::runtime_error("Failed to reflect resource binding description");
+
+        /**
+         * Currently pipeline only supports `registerCount()` constant buffer slots,
+         * however, if user write a register larger than this in the shader, it will exceed the supported slots.
+         */
+        if (bindDesc.BindPoint >= registerCount())
+            throw std::runtime_error("Constant buffer register exceeds root signature slot count");
 
         ConstantBuffer buffer;
         // create a constant buffer which describes the layout of the shader's constant buffer.
@@ -51,14 +62,14 @@ void Shader::reflect()
             D3D12_SHADER_VARIABLE_DESC vDesc = {};
             hr = cb->GetVariableByIndex(j)->GetDesc(&vDesc);
             if (FAILED(hr))
-            {
                 throw std::runtime_error("Failed to reflect constant buffer variable");
-            }
 
             ConstantBufferVariable bufferVariable = {vDesc.StartOffset, vDesc.Size};
             buffer.insertCbData(vDesc.Name, bufferVariable);
         }
+
         buffer.setName(cbDesc.Name);
+        buffer.setBindPoint(bindDesc.BindPoint);
         buffer.init(cbDesc.Size);
         constantBuffers_.push_back(std::move(buffer));
     }
@@ -85,22 +96,24 @@ void Shader::updateConstant(const std::string &varName, const void *data)
 
 void Shader::apply()
 {
-    // rootIndex corresponds to parameter index in the root signature.
-    const unsigned int rootIndex = type_ == ShaderType::Vertex ? 0 : 1;
+    /**
+     * Slot controls access to different constant buffers within a frame,
+     * while `cb.next()` controls access to different constant buffers in subsequent frames.
+     */
 
+    unsigned int slot = slotIndex(type_);
     for (auto &cb : constantBuffers_)
     {
-        // vertex shader uses slot 0, pixel shader uses slot 1
-        g_pipeline.getCommandList()->SetGraphicsRootConstantBufferView(rootIndex, cb.getGPUAddress());
-
+        g_pipeline.getCommandList()->SetGraphicsRootConstantBufferView(slot + cb.bindPoint(), cb.getGPUAddress());
         /**
          * With double buffering, wait() in beginFrame() waits for frame N-2, not frame N-1.
          *
-         * This means the GPU may not have finished drawing frame N-1 yet (or read its CB data).
+         * This means the GPU may not have finished drawing frame N-1 yet (or read its CB data),
+         * while processing Frame N.
+         *
          * If frame N writes to the same memory slot, it will overwrite the data for frame N-1.
          * So we call cb.next() to update offsetIndex_ and move to a new slot.
          */
-
         cb.next();
     }
 }

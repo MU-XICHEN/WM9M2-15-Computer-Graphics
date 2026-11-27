@@ -38,6 +38,8 @@ public:
 
     void setName(const std::string &name) { name_ = name; }
     const std::string &name() const { return name_; }
+    void setBindPoint(unsigned int bindPoint) { bindPoint_ = bindPoint; }
+    unsigned int bindPoint() const { return bindPoint_; }
 
     void insertCbData(const std::string &varName,
                       const ConstantBufferVariable &cbVariable) { constantBufferData_.insert({varName, cbVariable}); }
@@ -50,4 +52,5 @@ private:
     unsigned int cbSizeInBytes_ = 0;
     unsigned int maxDrawCalls_ = 0;
     unsigned int offsetIndex_ = 0;
+    unsigned int bindPoint_ = 0;
 };

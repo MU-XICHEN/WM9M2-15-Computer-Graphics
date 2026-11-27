@@ -1,14 +1,29 @@
 #pragma once
+
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
 #include <memory>
 
 #include "base/Singleton.h"
+#include "pipeline/Shader.h"
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
+
+#define CB_VS_SLOT_COUNT 2
+#define CB_PS_SLOT_COUNT 2
+
+inline unsigned int registerCount()
+{
+    return (std::max)(CB_VS_SLOT_COUNT, CB_PS_SLOT_COUNT);
+}
+
+inline unsigned int slotIndex(ShaderType type)
+{
+    return type == ShaderType::Vertex ? 0 : CB_VS_SLOT_COUNT;
+}
 
 /**
  * IID_PPV_ARGS
