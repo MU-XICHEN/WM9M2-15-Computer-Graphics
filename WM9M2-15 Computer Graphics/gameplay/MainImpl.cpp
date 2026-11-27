@@ -46,13 +46,9 @@ namespace MainImpl
 
             auto currentTime = steady_clock::now();
             float dt = 0.0f;
-            while (true)
+            while (window.processMessages())
             {
                 updateTimeInfo(currentTime, dt);
-
-                // record other rendering commands here.
-                if (!window.processMessages())
-                    break;
 
                 // wait for previous commands to complete, and
                 // reset command lists for the new frame.
@@ -80,6 +76,7 @@ namespace MainImpl
 
         startUpInstances();
 
+        // use a scoped block to make sure GameScene destructs before shutting down instances.
         {
             g_pipeline.init(window.hwnd(), window.width(), window.height());
 

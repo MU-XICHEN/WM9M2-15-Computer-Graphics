@@ -54,14 +54,20 @@ Shader *ShaderManager::load(ShaderType type, const std::string &inputName, const
         return shader;
     }
 
-    // Check if the compiled shader object (CSO) file exists and load it.
-    if (Shader *shader = loadCso(type, key, path))
+    const std::filesystem::path filePath = std::filesystem::path(path) / inputName;
+    const std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
+    const bool sourceIsNewer = std::filesystem::exists(filePath) &&
+                               std::filesystem::exists(csoPath) &&
+                               std::filesystem::last_write_time(filePath) > std::filesystem::last_write_time(csoPath);
+
+    // use cached bytecode only when the source is not newer.
+    if (!sourceIsNewer)
     {
-        return shader;
+        if (Shader *shader = loadCso(type, key, path))
+            return shader;
     }
 
     // At last, compile the shader from the source file and save it as a CSO.
-    std::filesystem::path filePath = std::filesystem::path(path) / inputName;
     ComPtr<ID3DBlob> bytecode;
     switch (type)
     {
@@ -75,7 +81,7 @@ Shader *ShaderManager::load(ShaderType type, const std::string &inputName, const
         break;
     }
 
-    std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
+    // write the compiled bytecode to the CSO file for next use.
     D3DWriteBlobToFile(bytecode.Get(), csoPath.c_str(), TRUE);
 
     Shader shader(type, std::move(bytecode));
@@ -95,6 +101,7 @@ namespace
     bool compileShader(const std::filesystem::path &txtPath, const char *entry, const char *target,
                        ComPtr<ID3DBlob> &bytecode)
     {
+        // read the shader source file into buffer
         std::string filePath = txtPath.string();
         std::ifstream txtFile(txtPath, std::ios::binary);
         if (!txtFile.is_open())
@@ -114,6 +121,7 @@ namespace
         }
         std::string source = buffer.str();
 
+        // compile the shader source into bytecode
         ComPtr<ID3DBlob> status;
         HRESULT hr = D3DCompile(source.data(), source.size(), filePath.c_str(), NULL,
                                 D3D_COMPILE_STANDARD_FILE_INCLUDE, entry, target, 0, 0,

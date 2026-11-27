@@ -1,5 +1,4 @@
 #pragma once
-#include <d3dcompiler.h>
 #include <wrl/client.h>
 #include <string>
 #include <unordered_map>
@@ -13,8 +12,9 @@
 using Microsoft::WRL::ComPtr;
 
 /**
- * Note:
- * if shader txts are changed, the corresponding CSO files need to be regenerated(delete them).
+ * ShaderManager generates cso files while loading shaders.
+ * If the timestamp of the source file is newer than the cached cso file , or the cso file does not exist,
+ * it will recompile the shader.
  */
 class ShaderManager : public Singleton
 {

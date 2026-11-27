@@ -17,5 +17,8 @@ private:
     Shader *ps_shader_ = nullptr;
     Matrix world_;
     Matrix viewProj_;
-    Colour color_ = Colour(0.035f, 0.04f, 0.05f, 1.0f);
+    Colour rho_ = Colour(0.12f, 0.14f, 0.18f, 1.0f);
+    Vec4 lightDir_ = Vec4(0.45f, 0.85f, -0.35f, 0.0f);
+    Colour lightColor_ = Colour(1.5f, 1.5f, 1.5f, 1.0f);
+    Colour ambient_ = Colour(0.25f, 0.25f, 0.25f, 1.0f);
 };

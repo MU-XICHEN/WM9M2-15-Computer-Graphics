@@ -44,7 +44,10 @@ void GameScene::draw()
     vs_shader_->updateConstant("viewProj", &viewProj_);
     vs_shader_->apply();
 
-    ps_shader_->updateConstant("color", &color_);
+    ps_shader_->updateConstant("rho", &rho_);
+    ps_shader_->updateConstant("lightDir", &lightDir_);
+    ps_shader_->updateConstant("lightColor", &lightColor_);
+    ps_shader_->updateConstant("ambient", &ambient_);
     ps_shader_->apply();
     cube_.draw();
 }
