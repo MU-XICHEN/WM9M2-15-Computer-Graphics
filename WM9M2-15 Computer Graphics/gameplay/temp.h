@@ -17,7 +17,7 @@ struct PRIM_VERTEX
 class DrawHolder
 {
 public:
-    Mesh mesh_;
+    StaticMesh sMesh_;
     Shader *vs_shader_ = nullptr;
     Shader *ps_shader_ = nullptr;
 
@@ -45,21 +45,9 @@ public:
         if (!vs_shader_ || !ps_shader_)
             return false;
 
-        std::vector<STATIC_VERTEX> vertices;
-        vertices.push_back(addVertex(Vec3(-1, 0, -1), Vec3(0, 1, 0), 0, 0));
-        vertices.push_back(addVertex(Vec3(1, 0, -1), Vec3(0, 1, 0), 1, 0));
-        vertices.push_back(addVertex(Vec3(-1, 0, 1), Vec3(0, 1, 0), 0, 1));
-        vertices.push_back(addVertex(Vec3(1, 0, 1), Vec3(0, 1, 0), 1, 1));
-        std::vector<unsigned int> indices;
-        indices.push_back(2);
-        indices.push_back(1);
-        indices.push_back(0);
-        indices.push_back(1);
-        indices.push_back(2);
-        indices.push_back(3);
-        mesh_.init(vertices, indices);
+        sMesh_.load("resources/models/acacia_003.gem");
 
-        g_pso_manager.createPSO("StaticModel", vs_shader_->bytecode(), ps_shader_->bytecode(), mesh_.inputLayoutDesc);
+        g_pso_manager.createPSO("StaticModel", vs_shader_->bytecode(), ps_shader_->bytecode(), VertexLayoutCache::getStaticLayout());
         return true;
     }
 
@@ -71,24 +59,24 @@ public:
         g_pso_manager.bind("StaticModel"); // set pso.
 
         Vec4 from = Vec4(11 * cos(time_), 5, 11 * sinf(time_), 1.0f);
-
-        Vec4 cubePos = Vec4(0.0f, 0.0f, 0.0f, 1.0f);
+        Vec4 to = Vec4(0.0f, 0.0f, 0.0f, 1.0f);
         Vec4 up = Vec4(0.0f, 1.0f, 0.0f, 0.0f);
 
         // projection matrix
         const float fov = 52.0f * std::numbers::pi_v<float> / 180.0f;
         const Matrix projection = Matrix::createProjectiveMatrix(fov, static_cast<float>(width) / height, 0.1f, 100.0f);
 
-        const Matrix view = Matrix::lookAt(from, cubePos, up);
+        const Matrix view = Matrix::lookAt(from, to, up);
         viewProj_ = projection * view;
 
         // world matrix: rotate, then translate.
-        world_ = Matrix::translation(Vec3(cubePos.x, cubePos.y, cubePos.z)) * Matrix::rotationY(0.4f);
+        world_ = Matrix::translation(Vec3(to.x, to.y, to.z)) * Matrix::rotationY(0.4f);
+        world_ = Matrix::scaling(Vec3(0.01f, 0.01f, 0.01f)) * world_;
 
         vs_shader_->updateConstant("W", &world_);
         vs_shader_->updateConstant("VP", &viewProj_);
 
         vs_shader_->apply();
-        mesh_.draw();
+        sMesh_.draw();
     }
 };

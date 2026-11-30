@@ -2,6 +2,7 @@
 #include <d3d12.h>
 #include <wrl.h>
 #include <GEHeader/GE_Math.h>
+#include <filesystem>
 
 #include "model/VertexLayoutCache.h"
 #include "pipeline/Pipeline.h"
@@ -25,13 +26,11 @@ public:
     ComPtr<ID3D12Resource> indexBuffer;
     D3D12_VERTEX_BUFFER_VIEW vbView;
     D3D12_INDEX_BUFFER_VIEW ibView;
-    D3D12_INPUT_LAYOUT_DESC inputLayoutDesc;
     unsigned int numMeshIndices;
 
     void init(std::vector<STATIC_VERTEX> vertices, std::vector<unsigned int> indices)
     {
         init(&vertices[0], sizeof(STATIC_VERTEX), vertices.size(), &indices[0], indices.size());
-        inputLayoutDesc = VertexLayoutCache::getStaticLayout();
     }
 
     void init(void *vertices, int vertexSizeInBytes, int numVertices,
@@ -95,10 +94,20 @@ public:
 
 class StaticMesh
 {
+
+public:
     std::vector<Mesh *> meshes;
 
     void load(const char *filename)
     {
+
+        // check exist
+        if (!std::filesystem::exists(filename))
+        {
+            MessageBoxA(NULL, "Mesh file not found", "Error", MB_OK);
+            return;
+        }
+
         GEMLoader::GEMModelLoader loader;
         std::vector<GEMLoader::GEMMesh> gemmeshes;
         loader.load(filename, gemmeshes);
