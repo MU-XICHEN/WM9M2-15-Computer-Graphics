@@ -12,11 +12,6 @@ ID3DBlob *Shader::bytecode() const
     return bytecode_.Get();
 }
 
-ShaderType Shader::type() const
-{
-    return type_;
-}
-
 void Shader::reflect()
 {
     ComPtr<ID3D12ShaderReflection> reflection;
@@ -94,17 +89,15 @@ void Shader::updateConstant(const std::string &varName, const void *data)
     }
 }
 
-void Shader::apply()
+void Shader::apply(unsigned int slotBaseIndex)
 {
     /**
      * Slot controls access to different constant buffers within a frame,
      * while `cb.next()` controls access to different constant buffers in subsequent frames.
      */
-
-    unsigned int slot = slotIndex(type_);
     for (auto &cb : constantBuffers_)
     {
-        g_pipeline.getCommandList()->SetGraphicsRootConstantBufferView(slot + cb.bindPoint(), cb.getGPUAddress());
+        g_pipeline.getCommandList()->SetGraphicsRootConstantBufferView(slotBaseIndex + cb.bindPoint(), cb.getGPUAddress());
         /**
          * With double buffering, wait() in beginFrame() waits for frame N-2, not frame N-1.
          *
