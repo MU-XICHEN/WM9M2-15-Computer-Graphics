@@ -5,6 +5,7 @@
 
 #include "model/VertexLayoutCache.h"
 #include "pipeline/Pipeline.h"
+#include "GEM/GEMLoader.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -89,5 +90,38 @@ public:
         g_pipeline.getCommandList()->IASetVertexBuffers(0, 1, &vbView);
         g_pipeline.getCommandList()->IASetIndexBuffer(&ibView);
         g_pipeline.getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
+    }
+};
+
+class StaticMesh
+{
+    std::vector<Mesh *> meshes;
+
+    void load(const char *filename)
+    {
+        GEMLoader::GEMModelLoader loader;
+        std::vector<GEMLoader::GEMMesh> gemmeshes;
+        loader.load(filename, gemmeshes);
+        for (int i = 0; i < gemmeshes.size(); i++)
+        {
+            Mesh *mesh = new Mesh();
+            std::vector<STATIC_VERTEX> vertices;
+            for (int j = 0; j < gemmeshes[i].verticesStatic.size(); j++)
+            {
+                STATIC_VERTEX v;
+                memcpy(&v, &gemmeshes[i].verticesStatic[j], sizeof(STATIC_VERTEX));
+                vertices.push_back(v);
+            }
+            mesh->init(vertices, gemmeshes[i].indices);
+            meshes.push_back(mesh);
+        }
+    }
+
+    void draw()
+    {
+        for (int i = 0; i < meshes.size(); i++)
+        {
+            meshes[i]->draw();
+        }
     }
 };
