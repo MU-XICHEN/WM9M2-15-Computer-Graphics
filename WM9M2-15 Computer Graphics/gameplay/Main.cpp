@@ -1,11 +1,72 @@
 #include <Windows.h>
-#include "MainImpl.h"
+#include "window/Window.h"
+#include "pipeline/Pipeline.h"
+#include "pipeline/ShaderManager.h"
+#include "pipeline/PSOManager.h"
+#include "Temp.h"
+#include "GameScene.h"
+
+Pipeline g_pipeline;
+ShaderManager g_shader_manager;
+PSOManager g_pso_manager;
 
 int WINAPI
 WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
 
-    int result = MainImpl::gameloop0();
+    Window window;
+    window.create(1024, 768, "Rhythm Game");
 
-    return result;
+    startUpInstances();
+
+    // use a scoped block to make sure GameScene destructs before shutting down instances.
+    {
+        g_pipeline.init(window.hwnd(), window.width(), window.height());
+
+        GameScene scene;
+        if (!scene.init(window.width(), window.height()))
+        {
+            shutDownInstances();
+            return EXIT_FAILURE;
+        }
+
+        while (window.processMessages())
+        {
+            g_pipeline.beginFrame();
+            scene.draw();
+            g_pipeline.finishFrame();
+        }
+
+        g_pipeline.flushGraphicsQueue();
+    }
+
+    shutDownInstances();
+    return EXIT_SUCCESS;
+}
+
+namespace
+{
+    using namespace std::chrono;
+
+    void startUpInstances()
+    {
+        g_pipeline.startUp();
+        g_shader_manager.startUp();
+        g_pso_manager.startUp();
+    }
+
+    void shutDownInstances()
+    {
+        g_pso_manager.shutDown();
+        g_shader_manager.shutDown();
+        g_pipeline.shutDown();
+    }
+
+    // current frame time
+    void updateTimeInfo(steady_clock::time_point &previousFrameTime, float &dt)
+    {
+        const auto currentFrameTime = steady_clock::now();
+        dt = duration<float>(currentFrameTime - previousFrameTime).count();
+        previousFrameTime = currentFrameTime;
+    }
 }
