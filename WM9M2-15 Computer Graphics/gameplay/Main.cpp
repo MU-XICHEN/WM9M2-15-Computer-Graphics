@@ -14,7 +14,15 @@ TextureManager g_texture_manager;
 
 namespace
 {
+    /**
+     * Prevent mutual dependencies between instances through the singleton pattern.
+     *
+     * Ensure that the initialization of the singleton does not carry resource initialization.
+     *
+     * Resource initialization is uniformly placed in `startUp()`, and destruction is placed in `shutDown()`.
+     */
     void startUpInstances();
+    void gameLoop(const Window &window, const GameScene &scene);
     void shutDownInstances();
 }
 
@@ -22,21 +30,28 @@ int WINAPI
 WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
 
+    // use a scoped block to make sure GameScene destructs before shutting down instances.
     Window window;
     window.create(1024, 768, "Rhythm Game");
 
-    startUpInstances();
+    GameScene scene;
+    if (!scene.init(window.width(), window.height()))
+        return EXIT_FAILURE;
 
-    // use a scoped block to make sure GameScene destructs before shutting down instances.
+    startUpInstances();
+    gameLoop(window, scene);
+    shutDownInstances();
+
+    return EXIT_SUCCESS;
+}
+
+namespace
+{
+    using namespace std::chrono;
+
+    void gameLoop(const Window &window, const GameScene &scene)
     {
         g_pipeline.init(window.hwnd(), window.width(), window.height());
-
-        GameScene scene;
-        if (!scene.init(window.width(), window.height()))
-        {
-            shutDownInstances();
-            return EXIT_FAILURE;
-        }
 
         while (window.processMessages())
         {
@@ -47,14 +62,6 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 
         g_pipeline.flushGraphicsQueue();
     }
-
-    shutDownInstances();
-    return EXIT_SUCCESS;
-}
-
-namespace
-{
-    using namespace std::chrono;
 
     void startUpInstances()
     {

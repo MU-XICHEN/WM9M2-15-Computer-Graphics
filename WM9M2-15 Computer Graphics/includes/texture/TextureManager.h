@@ -2,14 +2,18 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
 
 #include "base/Singleton.h"
 #include "texture/Texture.h"
 
+struct TextureManagerImpl;
+
 class TextureManager : public Singleton
 {
 public:
+    TextureManager() noexcept;
+    ~TextureManager();
+
     void startUp() override;
     void shutDown() override;
 
@@ -18,7 +22,7 @@ public:
     const Texture *find(const std::string &filename) const;
 
 private:
-    std::unique_ptr<std::unordered_map<std::string, Texture>> textures_;
+    std::unique_ptr<TextureManagerImpl> impl_ = nullptr;
 };
 
 extern TextureManager g_texture_manager;

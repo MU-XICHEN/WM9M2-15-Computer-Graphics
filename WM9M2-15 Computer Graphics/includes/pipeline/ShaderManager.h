@@ -1,15 +1,12 @@
 #pragma once
-#include <wrl/client.h>
-#include <string>
-#include <unordered_map>
+
 #include <memory>
+#include <string>
 
 #include "base/Singleton.h"
 #include "pipeline/Shader.h"
 
-#pragma comment(lib, "d3dcompiler.lib")
-
-using Microsoft::WRL::ComPtr;
+class ShaderManagerImpl;
 
 /**
  * ShaderManager generates cso files while loading shaders.
@@ -19,8 +16,8 @@ using Microsoft::WRL::ComPtr;
 class ShaderManager : public Singleton
 {
 public:
-    ShaderManager() = default;
-    virtual ~ShaderManager() = default;
+    ShaderManager() noexcept;
+    virtual ~ShaderManager();
 
     void startUp() override;
     void shutDown() override;
@@ -28,9 +25,7 @@ public:
     Shader *load(ShaderType type, const std::string &inputName, const std::string &path);
 
 private:
-    Shader *loadCso(ShaderType type, const std::string &key, const std::string &path);
-    Shader *get(const std::string &key) const;
-    std::unique_ptr<std::unordered_map<std::string, Shader>> shaders_ = nullptr;
+    std::unique_ptr<ShaderManagerImpl> impl_ = nullptr;
 };
 
 extern ShaderManager g_shader_manager;

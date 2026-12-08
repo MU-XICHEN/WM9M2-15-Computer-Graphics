@@ -1,11 +1,22 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <unordered_map>
 #include <utility>
+#include <wrl/client.h>
 
 #include "pipeline/ShaderManager.h"
 
 using Microsoft::WRL::ComPtr;
+
+class ShaderManagerImpl
+{
+public:
+    Shader *loadCso(ShaderType type, const std::string &key, const std::string &path);
+    Shader *get(const std::string &key);
+
+    std::unordered_map<std::string, Shader> shaders_;
+};
 
 namespace
 {
@@ -13,17 +24,20 @@ namespace
                        ComPtr<ID3DBlob> &bytecode);
 }
 
+ShaderManager::ShaderManager() noexcept = default;
+ShaderManager::~ShaderManager() = default;
+
 void ShaderManager::startUp()
 {
-    shaders_ = std::make_unique<std::unordered_map<std::string, Shader>>();
+    impl_ = std::make_unique<ShaderManagerImpl>();
 }
 
 void ShaderManager::shutDown()
 {
-    shaders_.reset();
+    impl_.reset();
 }
 
-Shader *ShaderManager::loadCso(ShaderType type, const std::string &key, const std::string &path)
+Shader *ShaderManagerImpl::loadCso(ShaderType type, const std::string &key, const std::string &path)
 {
     std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
     if (!std::filesystem::exists(csoPath))
@@ -40,7 +54,7 @@ Shader *ShaderManager::loadCso(ShaderType type, const std::string &key, const st
 
     Shader shader(type, std::move(bytecode));
     shader.reflect();
-    auto result = shaders_->emplace(key, std::move(shader));
+    auto result = shaders_.emplace(key, std::move(shader));
     return &result.first->second;
 }
 
@@ -48,8 +62,8 @@ Shader *ShaderManager::load(ShaderType type, const std::string &inputName, const
 {
     const std::string name = std::filesystem::path(inputName).stem().string();
     const std::string key = name + "_" + (type == ShaderType::Vertex ? "vs" : "ps");
-    // Check if the shader is already loaded.
-    if (Shader *shader = get(key))
+    // check if the shader is already loaded.
+    if (Shader *shader = impl_->get(key))
     {
         return shader;
     }
@@ -63,11 +77,11 @@ Shader *ShaderManager::load(ShaderType type, const std::string &inputName, const
     // use cached bytecode only when the source is not newer.
     if (!sourceIsNewer)
     {
-        if (Shader *shader = loadCso(type, key, path))
+        if (Shader *shader = impl_->loadCso(type, key, path))
             return shader;
     }
 
-    // At last, compile the shader from the source file and save it as a CSO.
+    // compile the shader from the source file when cached bytecode cannot be used.
     ComPtr<ID3DBlob> bytecode;
     switch (type)
     {
@@ -86,14 +100,14 @@ Shader *ShaderManager::load(ShaderType type, const std::string &inputName, const
 
     Shader shader(type, std::move(bytecode));
     shader.reflect();
-    auto result = shaders_->emplace(key, std::move(shader));
+    auto result = impl_->shaders_.emplace(key, std::move(shader));
     return &result.first->second;
 }
 
-Shader *ShaderManager::get(const std::string &key) const
+Shader *ShaderManagerImpl::get(const std::string &key)
 {
-    auto it = shaders_->find(key);
-    return it != shaders_->end() ? &it->second : nullptr;
+    auto it = shaders_.find(key);
+    return it != shaders_.end() ? &it->second : nullptr;
 }
 
 namespace

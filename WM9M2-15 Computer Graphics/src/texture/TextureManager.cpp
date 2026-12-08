@@ -1,15 +1,24 @@
+#include <unordered_map>
 #include <utility>
 
 #include "texture/TextureManager.h"
 
+struct TextureManagerImpl
+{
+    std::unordered_map<std::string, Texture> textures_;
+};
+
+TextureManager::TextureManager() noexcept = default;
+TextureManager::~TextureManager() = default;
+
 void TextureManager::startUp()
 {
-    textures_ = std::make_unique<std::unordered_map<std::string, Texture>>();
+    impl_ = std::make_unique<TextureManagerImpl>();
 }
 
 void TextureManager::shutDown()
 {
-    textures_.reset();
+    impl_.reset();
 }
 
 const Texture *TextureManager::load(const std::string &filename)
@@ -25,12 +34,12 @@ const Texture *TextureManager::load(const std::string &filename)
         return nullptr;
     }
 
-    auto result = textures_->emplace(filename, std::move(texture));
+    auto result = impl_->textures_.emplace(filename, std::move(texture));
     return &result.first->second;
 }
 
 const Texture *TextureManager::find(const std::string &filename) const
 {
-    auto it = textures_->find(filename);
-    return it != textures_->end() ? &it->second : nullptr;
+    auto it = impl_->textures_.find(filename);
+    return it != impl_->textures_.end() ? &it->second : nullptr;
 }

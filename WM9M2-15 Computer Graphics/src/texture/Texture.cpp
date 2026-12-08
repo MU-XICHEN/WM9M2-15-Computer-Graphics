@@ -52,7 +52,7 @@ bool Texture::load(const std::string &filename)
     // copy data from the image to updateData(still in CPU memory)
     for (std::size_t row = 0; row < numRows; ++row)
     {
-        // rowSizeInBytes <= footprint.Footprint.RowPitch
+        // rowSizeInBytes <= footprint.Footprint.RowPitch(include alignment padding)
         std::memcpy(uploadData.data() + footprint.Offset + row * footprint.Footprint.RowPitch,
                     image.pixels.get() + row * rowSize, rowSize);
     }
