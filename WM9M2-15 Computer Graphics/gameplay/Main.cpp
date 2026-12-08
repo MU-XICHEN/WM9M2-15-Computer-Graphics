@@ -10,6 +10,12 @@ Pipeline g_pipeline;
 ShaderManager g_shader_manager;
 PSOManager g_pso_manager;
 
+namespace
+{
+    void startUpInstances();
+    void shutDownInstances();
+}
+
 int WINAPI
 WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
