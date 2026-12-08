@@ -24,7 +24,7 @@ public:
     // update cb's variables.
     void updateConstant(const std::string &cbName, const std::string &varName, const void *data);
     void updateConstant(const std::string &varName, const void *data);
-    void apply(unsigned int slotBaseIndex = 0);
+    void apply(unsigned int slotBaseIndex);
 
     /**
      * reflect() only fetch the layout of the shader's constant buffers,

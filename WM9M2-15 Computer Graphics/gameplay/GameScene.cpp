@@ -42,12 +42,12 @@ void GameScene::draw()
 
     vs_shader_->updateConstant("world", &world_);
     vs_shader_->updateConstant("viewProj", &viewProj_);
-    vs_shader_->apply(slotIndex(ShaderType::Vertex));
+    vs_shader_->apply(CB_VS_SLOT_INDEX);
 
     ps_shader_->updateConstant("rho", &rho_);
     ps_shader_->updateConstant("lightDir", &lightDir_);
     ps_shader_->updateConstant("lightColor", &lightColor_);
     ps_shader_->updateConstant("ambient", &ambient_);
-    ps_shader_->apply(slotIndex(ShaderType::Pixel));
+    ps_shader_->apply(CB_PS_SLOT_INDEX);
     cube_.draw();
 }

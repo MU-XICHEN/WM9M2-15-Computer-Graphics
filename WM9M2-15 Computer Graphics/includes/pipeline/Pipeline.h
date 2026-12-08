@@ -4,25 +4,33 @@
 #include <dxgi1_6.h>
 #include <d3dcompiler.h>
 #include <memory>
+#include <algorithm>
 
 #include "base/Singleton.h"
+#include "pipeline/DescriptorHeap.h"
 #include "pipeline/Shader.h"
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
 
+// relavant constants and helper functions for shader slot management
+
 #define CB_VS_SLOT_COUNT 2
 #define CB_PS_SLOT_COUNT 2
+#define SRV_TABLE_SLOT_COUNT 1
+
+#define CB_VS_SLOT_INDEX 0
+#define CB_PS_SLOT_INDEX (CB_VS_SLOT_INDEX + CB_VS_SLOT_COUNT)
+#define SRV_TABLE_SLOT_INDEX (CB_PS_SLOT_INDEX + CB_PS_SLOT_COUNT)
 
 inline unsigned int registerCount()
 {
-    return (std::max)(CB_VS_SLOT_COUNT, CB_PS_SLOT_COUNT);
-}
-
-inline unsigned int slotIndex(ShaderType type)
-{
-    return type == ShaderType::Vertex ? 0 : CB_VS_SLOT_COUNT;
+    int maxCount = 0;
+    maxCount = (std::max)(maxCount, CB_VS_SLOT_COUNT);
+    maxCount = (std::max)(maxCount, CB_PS_SLOT_COUNT);
+    maxCount = (std::max)(maxCount, SRV_TABLE_SLOT_COUNT);
+    return maxCount;
 }
 
 /**
@@ -60,6 +68,7 @@ public:
 
     ID3D12RootSignature *rootSignature();
     ID3D12Device5 *device();
+    GE::DescriptorHeap &srvHeap();
     unsigned int frameIndex();
 
 private:

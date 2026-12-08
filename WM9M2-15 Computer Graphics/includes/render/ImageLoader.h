@@ -1,0 +1,24 @@
+#pragma once
+
+#include <memory>
+#include <string>
+
+namespace GE
+{
+    struct ImageData
+    {
+        struct PixelDeleter
+        {
+            void operator()(unsigned char *pixels) const noexcept;
+        };
+
+        int width = 0;
+        int height = 0;
+        int channels = 0;
+        // tightly packed RGBA bytes, starting at the top-left pixel
+        std::unique_ptr<unsigned char[], PixelDeleter> pixels;
+    };
+
+    // paths use UTF-8, and a failed load returns empty image data
+    ImageData loadImage(const std::string &filename);
+}

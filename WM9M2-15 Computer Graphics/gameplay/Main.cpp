@@ -1,9 +1,9 @@
 #include <Windows.h>
+#include <chrono>
 #include "window/Window.h"
 #include "pipeline/Pipeline.h"
 #include "pipeline/ShaderManager.h"
 #include "pipeline/PSOManager.h"
-#include "Temp.h"
 #include "GameScene.h"
 
 Pipeline g_pipeline;

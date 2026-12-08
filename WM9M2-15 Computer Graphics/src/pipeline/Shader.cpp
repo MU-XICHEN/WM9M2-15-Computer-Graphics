@@ -4,6 +4,8 @@
 #include <stdexcept>
 #include <utility>
 
+// Shader implementation
+
 Shader::Shader(ShaderType type, ComPtr<ID3DBlob> bytecode)
     : type_(type), bytecode_(std::move(bytecode)) {}
 

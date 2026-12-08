@@ -1,4 +1,5 @@
 #include <GEHeader/GE_Math.h>
+#include <stdexcept>
 #include <vector>
 #include <wrl/client.h>
 
@@ -42,6 +43,8 @@ public:
         initializeState(hwnd, width, height);
 
         initializeDevice();
+
+        initSrvHeap();
 
         initializeCommandQueues();
 
@@ -89,6 +92,7 @@ private:
     D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle_ = {};
 
     ComPtr<ID3D12RootSignature> rootSignature_;
+    GE::DescriptorHeap srvHeap_;
 
     // viewport and scissor rect
     D3D12_VIEWPORT viewport_ = {};
@@ -139,6 +143,11 @@ private:
 
         // device
         D3D12CreateDevice(adapter_.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device_));
+    }
+
+    void initSrvHeap()
+    {
+        srvHeap_.init(device_.Get(), 16384);
     }
 
     void initSwapchain()
@@ -291,50 +300,77 @@ private:
 
     void initRootSignature()
     {
-
-        /**
-         * slotCount defines the total number of root parameters,
-         * while the amount of registers per shader stage is defined by CB_VS_SLOT_COUNT or CB_PS_SLOT_COUNT,
-         * which means registerCount <= slotCount for each shader stage individually.
-         */
-        unsigned slotCount = CB_VS_SLOT_COUNT + CB_PS_SLOT_COUNT;
+        unsigned int slotCount = CB_VS_SLOT_COUNT + CB_PS_SLOT_COUNT + SRV_TABLE_SLOT_COUNT;
         std::vector<D3D12_ROOT_PARAMETER> parameters(slotCount);
 
         for (unsigned i = 0; i < CB_VS_SLOT_COUNT; ++i)
         {
-            parameters[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-            parameters[i].Descriptor.ShaderRegister = i;
-            parameters[i].Descriptor.RegisterSpace = 0;
-            parameters[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+            auto &parameter = parameters[i];
+            parameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+            parameter.Descriptor.ShaderRegister = i;
+            parameter.Descriptor.RegisterSpace = 0;
+            parameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
         }
 
         unsigned int offset = CB_VS_SLOT_COUNT;
         for (unsigned i = 0; i < CB_PS_SLOT_COUNT; ++i)
         {
-            parameters[offset + i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
-            parameters[offset + i].Descriptor.ShaderRegister = i;
-            parameters[offset + i].Descriptor.RegisterSpace = 0;
-            parameters[offset + i].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+            auto &parameter = parameters[offset + i];
+            parameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+            parameter.Descriptor.ShaderRegister = i;
+            parameter.Descriptor.RegisterSpace = 0;
+            parameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
         }
+
+        // expose t0-t7 to the pixel shader
+        D3D12_DESCRIPTOR_RANGE srvRange = {};
+        srvRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+        srvRange.NumDescriptors = 8;
+        srvRange.BaseShaderRegister = 0;
+        srvRange.RegisterSpace = 0;
+        srvRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+
+        auto &srvTable = parameters[SRV_TABLE_SLOT_INDEX];
+        srvTable.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        srvTable.DescriptorTable.NumDescriptorRanges = 1;
+        srvTable.DescriptorTable.pDescriptorRanges = &srvRange;
+        srvTable.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+        // use linear filtering and wrap addressing at s0
+        D3D12_STATIC_SAMPLER_DESC staticSampler = {};
+        staticSampler.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+        staticSampler.AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+        staticSampler.AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+        staticSampler.AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+        staticSampler.MaxAnisotropy = 1;
+        staticSampler.ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        staticSampler.BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK;
+        staticSampler.MaxLOD = D3D12_FLOAT32_MAX;
+        staticSampler.ShaderRegister = 0;
+        staticSampler.RegisterSpace = 0;
+        staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 
         D3D12_ROOT_SIGNATURE_DESC desc = {};
-        desc.NumParameters = static_cast<UINT>(parameters.size());
+        desc.NumParameters = slotCount;
         desc.pParameters = parameters.data();
+        desc.NumStaticSamplers = 1;
+        desc.pStaticSamplers = &staticSampler;
         desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
-        ID3DBlob *serialized = nullptr;
-        ID3DBlob *error = nullptr;
-        D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
-        device_->CreateRootSignature(0,
-                                     serialized->GetBufferPointer(),
-                                     serialized->GetBufferSize(),
-                                     IID_PPV_ARGS(&rootSignature_));
-        serialized->Release();
+        ComPtr<ID3DBlob> serialized;
+        ComPtr<ID3DBlob> error;
+        HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &error);
         if (error)
-        {
-            OutputDebugStringA((char *)error->GetBufferPointer());
-            error->Release();
-        }
+            OutputDebugStringA(static_cast<const char *>(error->GetBufferPointer()));
+        if (FAILED(hr))
+            throw std::runtime_error("Failed to serialize root signature");
+
+        hr = device_->CreateRootSignature(0,
+                                          serialized->GetBufferPointer(),
+                                          serialized->GetBufferSize(),
+                                          IID_PPV_ARGS(&rootSignature_));
+        if (FAILED(hr))
+            throw std::runtime_error("Failed to create root signature");
     }
 
     /**
@@ -500,6 +536,9 @@ private:
         getCommandList()->RSSetViewports(1, &viewport_);
         getCommandList()->RSSetScissorRects(1, &scissorRect_);
         getCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
+
+        ID3D12DescriptorHeap *heaps[] = {srvHeap_.heap()};
+        getCommandList()->SetDescriptorHeaps(SRV_TABLE_SLOT_COUNT, heaps);
     }
 };
 
@@ -513,6 +552,7 @@ void Pipeline::shutDown() { impl_.reset(); }
 // Use PipelineImpl to wrap details of Direct3D, providing a simplified interface for Pipeline class.
 ID3D12Device5 *Pipeline::device() { return impl_->device_.Get(); }
 ID3D12RootSignature *Pipeline::rootSignature() { return impl_->rootSignature_.Get(); }
+GE::DescriptorHeap &Pipeline::srvHeap() { return impl_->srvHeap_; }
 unsigned int Pipeline::frameIndex() { return impl_->frameIndex(); }
 
 void Pipeline::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
