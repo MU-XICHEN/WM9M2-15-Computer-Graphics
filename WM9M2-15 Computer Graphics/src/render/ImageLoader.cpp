@@ -11,19 +11,15 @@ namespace GE
         stbi_image_free(pixels);
     }
 
-    ImageData loadImage(const std::string &filename)
+    void ImageData::loadImage(const std::string &filename)
     {
-        ImageData image;
         int sourceChannels = 0;
-
         // request RGBA so stb adds opaque alpha to RGB images
-        image.pixels.reset(stbi_load(filename.c_str(), &image.width, &image.height, &sourceChannels, STBI_rgb_alpha));
-        if (!image.pixels)
+        pixels.reset(stbi_load(filename.c_str(), &width, &height, &sourceChannels, STBI_rgb_alpha));
+        if (!pixels)
         {
-            return {};
+            return;
         }
-
-        image.channels = STBI_rgb_alpha;
-        return image;
+        channels = STBI_rgb_alpha;
     }
 }

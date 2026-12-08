@@ -4,11 +4,13 @@
 #include "pipeline/Pipeline.h"
 #include "pipeline/ShaderManager.h"
 #include "pipeline/PSOManager.h"
+#include "texture/TextureManager.h"
 #include "GameScene.h"
 
 Pipeline g_pipeline;
 ShaderManager g_shader_manager;
 PSOManager g_pso_manager;
+TextureManager g_texture_manager;
 
 namespace
 {
@@ -59,10 +61,12 @@ namespace
         g_pipeline.startUp();
         g_shader_manager.startUp();
         g_pso_manager.startUp();
+        g_texture_manager.startUp();
     }
 
     void shutDownInstances()
     {
+        g_texture_manager.shutDown();
         g_pso_manager.shutDown();
         g_shader_manager.shutDown();
         g_pipeline.shutDown();
