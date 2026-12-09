@@ -1,4 +1,5 @@
 #include <filesystem>
+#include <map>
 
 #include "model/Mesh.h"
 #include "GEM/GEMLoader.h"
@@ -72,7 +73,7 @@ void Mesh::draw() const
 }
 
 // StaticMesh implementation
-bool StaticMesh::load(const std::string &filename)
+bool StaticMesh::load(const std::string &filename, const std::string &texturePath)
 {
     if (!std::filesystem::is_regular_file(filename))
         return false;
@@ -99,8 +100,8 @@ bool StaticMesh::load(const std::string &filename)
          *
          * This way, `albedoPath` will directly load the correct texture.
          */
-        const auto albedoPath = gemMesh.material.find("albedo").getValue();
-        const Texture *albedo = albedoPath.empty() ? nullptr : g_texture_manager.load(albedoPath);
+        const std::string path = texturePath.empty() ? gemMesh.material.find("albedo").getValue() : texturePath;
+        const Texture *albedo = g_texture_manager.load(path);
         if (!albedo)
             return false;
 

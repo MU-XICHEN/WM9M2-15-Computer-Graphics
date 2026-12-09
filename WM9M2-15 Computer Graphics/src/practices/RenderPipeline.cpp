@@ -1,11 +1,11 @@
 
-#include "render/RenderPipeline.h"
+#include "practices/RenderPipeline.h"
 #include <algorithm>
 #include <utility>
 #include <vector>
 #include "base/GamesEngineeringBase.h"
 #include "base/Screen.h"
-#include "render/RenderUtils.h"
+#include "practices/RenderUtils.h"
 
 namespace GE::RenderPipeline
 {
@@ -27,7 +27,7 @@ namespace GE::RenderPipeline
         Colour rho(0, 1.0f, 0);
         Colour L(1.0f, 1.0f, 1.0f);
         Colour ambient(0.5f, 0.5f, 0.5f);
-        auto rgb = (rho / M_PI) * (L * std::max(Dot(omega_i, N), 0.0f) + ambient);
+        auto rgb = (rho / static_cast<float>(M_PI)) * (L * std::max(Dot(omega_i, N), 0.0f) + ambient);
         fragment.colour = rgb;
     }
     void primitiveAssembly(const std::vector<GEMRenderVertex> &vertexList, std::vector<Triangle<GEMRenderVertex>> &triangles)
@@ -120,7 +120,7 @@ namespace GE::RenderPipeline
                     {
                         // interpolate normal
                         Fragment fragment;
-                        fragment.screenPosition = Vec2(x, y);
+                        fragment.screenPosition = Vec2(static_cast<float>(x), static_cast<float>(y));
                         // Properties, using barycentric coordinates.
                         // Interpolated NDC-Z using barycentric coordinates, not perspective-correct barycentric coordinates.
                         fragment.depth = triangle.v0.position.z * bary.x + triangle.v1.position.z * bary.y + triangle.v2.position.z * bary.z;
@@ -142,7 +142,7 @@ namespace GE::RenderPipeline
         const std::vector<Fragment> &fragments)
     {
         // zbuffer
-        std::vector<std::pair<float, Fragment>> zbuffer(screen.width * screen.height, {1, Fragment()});
+        std::vector<std::pair<float, Fragment>> zbuffer(screen.width * screen.height, {1.0f, Fragment()});
         for (auto &fragment : fragments)
         {
             const int x = static_cast<int>(fragment.screenPosition.x);

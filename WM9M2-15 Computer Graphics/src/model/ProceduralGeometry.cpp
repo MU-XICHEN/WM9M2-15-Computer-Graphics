@@ -34,7 +34,7 @@ namespace GE
         return true;
     }
 
-    void Plane::draw()
+    void Plane::draw() const
     {
         mesh_.draw();
     }
@@ -94,7 +94,7 @@ namespace GE
         return true;
     }
 
-    void Cube::draw()
+    void Cube::draw() const
     {
         mesh_.draw();
     }
@@ -158,7 +158,7 @@ namespace GE
         return true;
     }
 
-    void Sphere::draw()
+    void Sphere::draw() const
     {
         mesh_.draw();
     }

@@ -33,7 +33,7 @@ class StaticMesh
 {
 public:
     // load or replace the mesh while the graphics queue is idle
-    bool load(const std::string &filename);
+    bool load(const std::string &filename, const std::string &texturePath = {});
     void draw() const;
     void draw(const Shader &pixelShader, const std::string &textureName = "tex") const;
     D3D12_INPUT_LAYOUT_DESC inputLayout() const;

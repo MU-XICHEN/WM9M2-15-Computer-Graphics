@@ -14,7 +14,7 @@ namespace GE
     {
     public:
         bool init(float width, float depth, float tileU = 1.0f, float tileV = 1.0f);
-        void draw();
+        void draw() const;
         D3D12_INPUT_LAYOUT_DESC inputLayout() const;
 
     private:
@@ -26,7 +26,7 @@ namespace GE
     {
     public:
         bool init(float width, float height, float depth);
-        void draw();
+        void draw() const;
         D3D12_INPUT_LAYOUT_DESC inputLayout() const;
 
     private:
@@ -38,7 +38,7 @@ namespace GE
     {
     public:
         bool init(float radius, int rings, int segments);
-        void draw();
+        void draw() const;
         D3D12_INPUT_LAYOUT_DESC inputLayout() const;
 
     private:
