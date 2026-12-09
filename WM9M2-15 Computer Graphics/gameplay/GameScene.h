@@ -1,12 +1,13 @@
 #pragma once
 
-#include "model/ProceduralGeometry.h"
+#include <array>
+
+#include "CelestialBody.h"
 #include "pipeline/Shader.h"
 #include "render/Camera.h"
 
 namespace Alder
 {
-    class Texture;
     class Window;
 }
 
@@ -18,12 +19,9 @@ public:
     void draw() const;
 
 private:
-    Alder::Cube cube_;
+    std::array<CelestialBody, 3> bodies_;
     Alder::Shader *vs_shader_ = nullptr;
     Alder::Shader *ps_shader_ = nullptr;
-    const Alder::Texture *cubeTexture_ = nullptr;
     Alder::Camera camera_;
-    Matrix world_;
     Matrix viewProj_;
-    Vec3 cameraPos_;
 };
