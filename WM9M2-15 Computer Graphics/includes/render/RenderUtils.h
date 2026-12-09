@@ -2,8 +2,9 @@
 
 #include <algorithm>
 #include <vector>
-#include "GEM/GEMLoader.h"
+#include <GEM/GEMLoader.h>
 #include <GEHeader/GE_Math.h>
+
 #include "render/RenderCore.h"
 
 namespace GE

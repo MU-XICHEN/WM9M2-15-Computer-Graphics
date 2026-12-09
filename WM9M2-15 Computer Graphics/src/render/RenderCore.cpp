@@ -1,8 +1,9 @@
 #include "render/RenderCore.h"
 #include <cmath>
+#include <GEM/GEMLoader.h>
+
 #include <numbers>
 #include <vector>
-#include "GEM/GEMLoader.h"
 #include "base/Screen.h"
 #include "render/RenderPipeline.h"
 #include "render/RenderUtils.h"

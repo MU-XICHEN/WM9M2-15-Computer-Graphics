@@ -1,3 +1,6 @@
 [submodule "GEHeader"]
 	path = WM9M2-15 Computer Graphics/third_party/GEHeader
 	url = https://github.com/MU-XICHEN/GEHeader.git
+[submodule "WM9M2-15 Computer Graphics/third_party/GEM"]
+	path = WM9M2-15 Computer Graphics/third_party/GEM
+	url = https://github.com/MSCGamesTom/GEM
