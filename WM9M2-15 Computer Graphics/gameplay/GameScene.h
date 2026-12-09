@@ -20,4 +20,5 @@ private:
     const Texture *cubeTexture_ = nullptr;
     Matrix world_;
     Matrix viewProj_;
+    Vec3 cameraPos_;
 };

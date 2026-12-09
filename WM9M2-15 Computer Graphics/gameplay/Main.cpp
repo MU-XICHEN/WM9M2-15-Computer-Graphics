@@ -32,19 +32,27 @@ int WINAPI
 WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
 
-    // use a scoped block to make sure GameScene destructs before shutting down instances.
+    startUpInstances();
+
     Window window;
     window.create(1024, 768, "Rhythm Game");
 
-    GameScene scene;
-    if (!scene.init(window.width(), window.height()))
-        return EXIT_FAILURE;
+    g_pipeline.init(window.hwnd(), window.width(), window.height());
 
-    startUpInstances();
-    gameLoop(window, scene);
+    int exitCode = EXIT_FAILURE;
+
+    // use a scoped block to ensure GameScene destructs before shutting down instances.
+    {
+        GameScene scene;
+        if (scene.init(window.width(), window.height()))
+        {
+            gameLoop(window, scene);
+            exitCode = EXIT_SUCCESS;
+        }
+    }
     shutDownInstances();
 
-    return EXIT_SUCCESS;
+    return exitCode;
 }
 
 // <-- Helper Functions -->
@@ -54,8 +62,6 @@ namespace
 
     void gameLoop(const Window &window, const GameScene &scene)
     {
-        g_pipeline.init(window.hwnd(), window.width(), window.height());
-
         while (window.processMessages())
         {
             g_pipeline.beginFrame();

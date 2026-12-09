@@ -1,3 +1,16 @@
+cbuffer Lighting : register(b0)
+{
+    // each float3 and float share one 16-byte register.
+    float3 lightDir;
+    float lightIntensity;
+    float3 lightColor;
+    float specularStrength;
+    float3 ambient;
+    float specularPower;
+    float3 cameraPos;
+    float materialOpacity;
+};
+
 Texture2D tex : register(t0);
 SamplerState samplerLinear : register(s0);
 
@@ -10,5 +23,6 @@ struct PS_INPUT
 float4 PS(PS_INPUT input) : SV_Target0
 {
     float4 colour = tex.Sample(samplerLinear, input.TexCoords);
-    return float4(colour.rgb, 1.0f);
+    // keep the material buffer bound while the cube uses unlit texture colour.
+    return float4(colour.rgb, materialOpacity);
 }

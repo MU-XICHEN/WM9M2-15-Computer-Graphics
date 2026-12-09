@@ -30,11 +30,12 @@ bool GameScene::init(int width, int height)
 
     g_pso_manager.createPSO("TexturedCube", vs_shader_->bytecode(), ps_shader_->bytecode(), cube_.inputLayout());
 
-    Vec4 cameraPos = Vec4(0.0f, 1.85f, 1.2f, 1.0f);
+    cameraPos_ = Vec3(0.0f, 1.85f, 1.2f);
+
     Vec4 cubePos = Vec4(0.0f, 0.5f, 5.5f, 1.0f);
     Vec4 up = Vec4(0.0f, 1.0f, 0.0f, 0.0f);
     // view matrix
-    const Matrix view = Matrix::lookAt(cameraPos, cubePos, up);
+    const Matrix view = Matrix::lookAt(Vec4(cameraPos_), cubePos, up);
 
     // projection matrix
     const float fov = 52.0f * std::numbers::pi_v<float> / 180.0f;
@@ -58,6 +59,25 @@ void GameScene::draw() const
     vs_shader_->updateConstant("world", &world_);
     vs_shader_->updateConstant("viewProj", &viewProj_);
     vs_shader_->apply(CB_VS_SLOT_INDEX);
+
+    // upload the world-space lighting and material values for this draw.
+    const Vec3 lightDir = Vec3(-0.5f, 1.0f, -0.5f).normalize();
+    const float lightIntensity = 1.0f;
+    const Vec3 lightColor = Vec3(1.0f, 0.95f, 0.9f);
+    const float specularStrength = 0.35f;
+    const Vec3 ambient = Vec3(0.2f, 0.2f, 0.2f);
+    const float specularPower = 32.0f;
+    const float materialOpacity = 1.0f;
+
+    ps_shader_->updateConstant("lightDir", lightDir.v);
+    ps_shader_->updateConstant("lightIntensity", &lightIntensity);
+    ps_shader_->updateConstant("lightColor", lightColor.v);
+    ps_shader_->updateConstant("specularStrength", &specularStrength);
+    ps_shader_->updateConstant("ambient", ambient.v);
+    ps_shader_->updateConstant("specularPower", &specularPower);
+    ps_shader_->updateConstant("cameraPos", cameraPos_.v);
+    ps_shader_->updateConstant("materialOpacity", &materialOpacity);
+    ps_shader_->apply(CB_PS_SLOT_INDEX);
 
     ps_shader_->updateTexturePS("tex", cubeTexture_->heapOffset());
     cube_.draw();
