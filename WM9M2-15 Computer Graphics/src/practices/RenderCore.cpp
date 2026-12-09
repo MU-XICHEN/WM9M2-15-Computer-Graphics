@@ -1,12 +1,13 @@
-#include "render/RenderCore.h"
 #include <cmath>
 #include <GEM/GEMLoader.h>
 
 #include <numbers>
 #include <vector>
 #include "base/Screen.h"
-#include "render/RenderPipeline.h"
-#include "render/RenderUtils.h"
+#include "practices/RenderPipeline.h"
+#include "practices/RenderUtils.h"
+#include "practices/RenderCore.h"
+
 
 float rotateTime = 0.0f;
 

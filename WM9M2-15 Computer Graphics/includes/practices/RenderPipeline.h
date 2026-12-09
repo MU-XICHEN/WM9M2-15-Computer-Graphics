@@ -1,7 +1,7 @@
 #pragma once
 
 #include <vector>
-#include "render/RenderCore.h"
+#include "practices/RenderCore.h"
 
 namespace GE::RenderPipeline
 {

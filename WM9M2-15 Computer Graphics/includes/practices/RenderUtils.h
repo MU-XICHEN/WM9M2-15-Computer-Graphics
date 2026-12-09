@@ -5,7 +5,7 @@
 #include <GEM/GEMLoader.h>
 #include <GEHeader/GE_Math.h>
 
-#include "render/RenderCore.h"
+#include "practices/RenderCore.h"
 
 namespace GE
 {
