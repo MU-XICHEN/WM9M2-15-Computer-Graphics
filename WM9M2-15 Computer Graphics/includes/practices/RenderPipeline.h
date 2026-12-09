@@ -3,7 +3,7 @@
 #include <vector>
 #include "practices/RenderCore.h"
 
-namespace GE::RenderPipeline
+namespace RenderPipeline
 {
 
     // Function declarations for the rendering pipeline stages.

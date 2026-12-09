@@ -2,9 +2,8 @@
 
 #include "model/Mesh.h"
 
-namespace GE
+namespace Alder
 {
-
     /**
      * Generates procedural geometry(Mesh) for basic shapes like planes, cubes, and spheres.
      */

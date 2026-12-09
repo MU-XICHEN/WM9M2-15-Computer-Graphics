@@ -5,7 +5,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace GE
+namespace Alder
 {
     void Camera::update(const Window &window, float dt)
     {

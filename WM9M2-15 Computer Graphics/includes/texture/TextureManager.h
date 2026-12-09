@@ -6,23 +6,26 @@
 #include "base/Singleton.h"
 #include "texture/Texture.h"
 
-struct TextureManagerImpl;
-
-class TextureManager : public Singleton
+namespace Alder
 {
-public:
-    TextureManager() noexcept;
-    ~TextureManager();
+    struct TextureManagerImpl;
 
-    void startUp() override;
-    void shutDown() override;
+    class TextureManager : public Singleton
+    {
+    public:
+        TextureManager() noexcept;
+        ~TextureManager();
 
-    // upload new textures during scene initialization or between frames with the GPU idle
-    const Texture *load(const std::string &filename);
-    const Texture *find(const std::string &filename) const;
+        void startUp() override;
+        void shutDown() override;
 
-private:
-    std::unique_ptr<TextureManagerImpl> impl_ = nullptr;
-};
+        // upload new textures during scene initialization or between frames with the GPU idle
+        const Texture *load(const std::string &filename);
+        const Texture *find(const std::string &filename) const;
 
-extern TextureManager g_texture_manager;
+    private:
+        std::unique_ptr<TextureManagerImpl> impl_ = nullptr;
+    };
+
+    extern TextureManager g_texture_manager;
+}

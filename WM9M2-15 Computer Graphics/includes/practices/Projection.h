@@ -6,8 +6,5 @@ namespace GamesEngineeringBase
 }
 class Screen;
 
-namespace GE
-{
-    void drawProjectiveTriangle(GamesEngineeringBase::Window &canvas,
-                                const Screen &screen);
-}
+void drawProjectiveTriangle(GamesEngineeringBase::Window &canvas,
+                            const Screen &screen);

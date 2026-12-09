@@ -3,7 +3,7 @@
 #include "base/Screen.h"
 #include "base/GamesEngineeringBase.h"
 
-namespace GE::practices
+namespace practices
 {
     void drawProjectiveTriangle(GamesEngineeringBase::Window &canvas,
                                 const Screen &screen)

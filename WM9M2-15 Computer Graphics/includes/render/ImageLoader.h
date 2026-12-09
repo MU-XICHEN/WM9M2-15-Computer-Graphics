@@ -3,7 +3,7 @@
 #include <memory>
 #include <string>
 
-namespace GE
+namespace Alder
 {
     struct ImageData
     {
@@ -26,5 +26,4 @@ namespace GE
     private:
         void loadImage(const std::string &filename);
     };
-
 }

@@ -24,55 +24,58 @@
 #define CB_PS_SLOT_INDEX (CB_VS_SLOT_INDEX + CB_VS_SLOT_COUNT)
 #define SRV_TABLE_SLOT_INDEX (CB_PS_SLOT_INDEX + CB_PS_SLOT_COUNT)
 
-inline unsigned int registerCount()
+namespace Alder
 {
-    int maxCount = 0;
-    maxCount = (std::max)(maxCount, CB_VS_SLOT_COUNT);
-    maxCount = (std::max)(maxCount, CB_PS_SLOT_COUNT);
-    maxCount = (std::max)(maxCount, SRV_TABLE_SLOT_COUNT);
-    return maxCount;
+    inline unsigned int registerCount()
+    {
+        int maxCount = 0;
+        maxCount = (std::max)(maxCount, CB_VS_SLOT_COUNT);
+        maxCount = (std::max)(maxCount, CB_PS_SLOT_COUNT);
+        maxCount = (std::max)(maxCount, SRV_TABLE_SLOT_COUNT);
+        return maxCount;
+    }
+
+    /**
+     * IID_PPV_ARGS
+     * eg. IID_PPV_ARGS(&adapter_)
+     */
+
+    class PipelineImpl;
+
+    // Implementation for pipeline.
+    class Pipeline : public Singleton
+    {
+
+    public:
+        Pipeline();
+        virtual ~Pipeline();
+
+        void startUp() override;
+        void shutDown() override;
+
+        void init(HWND hwnd, int width, int height);
+        ID3D12GraphicsCommandList4 *getCommandList();
+        void resetCommandLists();
+        void runCommandList();
+        void beginFrame();
+        void finishFrame();
+        void flushGraphicsQueue();
+        void uploadResource(ID3D12Resource *dstResource,
+                            const void *data,
+                            unsigned int size,
+                            D3D12_RESOURCE_STATES targetState,
+                            D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint = NULL);
+        void beginRenderPass();
+        void setClearColor(float r, float g, float b, float a);
+
+        ID3D12RootSignature *rootSignature();
+        ID3D12Device5 *device();
+        DescriptorHeap &srvHeap();
+        unsigned int frameIndex();
+
+    private:
+        std::unique_ptr<PipelineImpl> impl_ = nullptr;
+    };
+
+    extern Pipeline g_pipeline;
 }
-
-/**
- * IID_PPV_ARGS
- * eg. IID_PPV_ARGS(&adapter_)
- */
-
-class PipelineImpl;
-
-// Implementation for pipeline.
-class Pipeline : public Singleton
-{
-
-public:
-    Pipeline();
-    virtual ~Pipeline();
-
-    void startUp() override;
-    void shutDown() override;
-
-    void init(HWND hwnd, int width, int height);
-    ID3D12GraphicsCommandList4 *getCommandList();
-    void resetCommandLists();
-    void runCommandList();
-    void beginFrame();
-    void finishFrame();
-    void flushGraphicsQueue();
-    void uploadResource(ID3D12Resource *dstResource,
-                        const void *data,
-                        unsigned int size,
-                        D3D12_RESOURCE_STATES targetState,
-                        D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint = NULL);
-    void beginRenderPass();
-    void setClearColor(float r, float g, float b, float a);
-
-    ID3D12RootSignature *rootSignature();
-    ID3D12Device5 *device();
-    GE::DescriptorHeap &srvHeap();
-    unsigned int frameIndex();
-
-private:
-    std::unique_ptr<PipelineImpl> impl_ = nullptr;
-};
-
-extern Pipeline g_pipeline;

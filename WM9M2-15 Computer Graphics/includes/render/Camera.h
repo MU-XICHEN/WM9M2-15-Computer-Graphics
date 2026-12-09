@@ -2,10 +2,10 @@
 
 #include <GEHeader/GE_Math.h>
 
-class Window;
-
-namespace GE
+namespace Alder
 {
+    class Window;
+
     class Camera
     {
     public:

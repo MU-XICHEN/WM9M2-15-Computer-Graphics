@@ -7,7 +7,7 @@
 
 #include "model/ProceduralGeometry.h"
 
-namespace GE
+namespace Alder
 {
     // Plane
     bool Plane::init(float width, float depth, float tileU, float tileV)

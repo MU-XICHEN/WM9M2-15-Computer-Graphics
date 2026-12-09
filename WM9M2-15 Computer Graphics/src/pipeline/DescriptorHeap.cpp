@@ -2,7 +2,7 @@
 
 #include "pipeline/DescriptorHeap.h"
 
-namespace GE
+namespace Alder
 {
     void DescriptorHeap::init(ID3D12Device *device, unsigned int numDescriptors)
     {

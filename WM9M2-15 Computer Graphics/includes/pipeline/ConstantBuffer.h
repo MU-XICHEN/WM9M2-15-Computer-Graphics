@@ -5,52 +5,55 @@
 #include <map>
 #include <string>
 
-using Microsoft::WRL::ComPtr;
-
-struct ConstantBufferVariable
+namespace Alder
 {
-    unsigned int offset;
-    unsigned int size;
-};
+    using Microsoft::WRL::ComPtr;
 
-typedef std::map<std::string, ConstantBufferVariable> ConstantBufferData;
+    struct ConstantBufferVariable
+    {
+        unsigned int offset;
+        unsigned int size;
+    };
 
-// Implemented based on ring buffer.
-class ConstantBuffer
-{
-public:
-    ConstantBuffer() = default;
-    virtual ~ConstantBuffer();
+    typedef std::map<std::string, ConstantBufferVariable> ConstantBufferData;
 
-    // ConstantBuffer has char* buffer_, so copy constructor and copy assignment are deleted
-    // to make sure that two cb instances do not share the same buffer memory.
-    ConstantBuffer(const ConstantBuffer &) = delete;
-    ConstantBuffer &operator=(const ConstantBuffer &) = delete;
+    // Implemented based on ring buffer.
+    class ConstantBuffer
+    {
+    public:
+        ConstantBuffer() = default;
+        virtual ~ConstantBuffer();
 
-    // for std::vector::push_back
-    ConstantBuffer(ConstantBuffer &&other) noexcept;
-    ConstantBuffer &operator=(ConstantBuffer &&other) noexcept;
+        // ConstantBuffer has char* buffer_, so copy constructor and copy assignment are deleted
+        // to make sure that two cb instances do not share the same buffer memory.
+        ConstantBuffer(const ConstantBuffer &) = delete;
+        ConstantBuffer &operator=(const ConstantBuffer &) = delete;
 
-    void init(unsigned int sizeInBytes, unsigned int maxDrawCalls = 1024);
-    void update(const std::string &varName, const void *data);
-    D3D12_GPU_VIRTUAL_ADDRESS getGPUAddress() const;
-    void next();
+        // for std::vector::push_back
+        ConstantBuffer(ConstantBuffer &&other) noexcept;
+        ConstantBuffer &operator=(ConstantBuffer &&other) noexcept;
 
-    void setName(const std::string &name) { name_ = name; }
-    const std::string &name() const { return name_; }
-    void setBindPoint(unsigned int bindPoint) { bindPoint_ = bindPoint; }
-    unsigned int bindPoint() const { return bindPoint_; }
+        void init(unsigned int sizeInBytes, unsigned int maxDrawCalls = 1024);
+        void update(const std::string &varName, const void *data);
+        D3D12_GPU_VIRTUAL_ADDRESS getGPUAddress() const;
+        void next();
 
-    void insertCbData(const std::string &varName,
-                      const ConstantBufferVariable &cbVariable) { constantBufferData_.insert({varName, cbVariable}); }
+        void setName(const std::string &name) { name_ = name; }
+        const std::string &name() const { return name_; }
+        void setBindPoint(unsigned int bindPoint) { bindPoint_ = bindPoint; }
+        unsigned int bindPoint() const { return bindPoint_; }
 
-private:
-    std::string name_{};
-    ConstantBufferData constantBufferData_{};
-    ComPtr<ID3D12Resource> constantBuffer_ = nullptr;
-    unsigned char *buffer_ = nullptr;
-    unsigned int cbSizeInBytes_ = 0;
-    unsigned int maxDrawCalls_ = 0;
-    unsigned int offsetIndex_ = 0;
-    unsigned int bindPoint_ = 0;
-};
+        void insertCbData(const std::string &varName,
+                          const ConstantBufferVariable &cbVariable) { constantBufferData_.insert({varName, cbVariable}); }
+
+    private:
+        std::string name_{};
+        ConstantBufferData constantBufferData_{};
+        ComPtr<ID3D12Resource> constantBuffer_ = nullptr;
+        unsigned char *buffer_ = nullptr;
+        unsigned int cbSizeInBytes_ = 0;
+        unsigned int maxDrawCalls_ = 0;
+        unsigned int offsetIndex_ = 0;
+        unsigned int bindPoint_ = 0;
+    };
+}

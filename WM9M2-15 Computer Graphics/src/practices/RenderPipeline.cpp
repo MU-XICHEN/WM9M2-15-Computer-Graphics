@@ -7,7 +7,7 @@
 #include "base/Screen.h"
 #include "practices/RenderUtils.h"
 
-namespace GE::RenderPipeline
+namespace RenderPipeline
 {
 
     // Implementations for the rendering pipeline stages follow.
@@ -57,7 +57,7 @@ namespace GE::RenderPipeline
         std::vector<Triangle<GEMRenderVertex>> clippedTriangles;
         for (auto &triangle : triangles)
         {
-            auto clippedVertices = GE::clipTriangle(triangle);
+            auto clippedVertices = clipTriangle(triangle);
             if (clippedVertices.empty())
                 continue;
 

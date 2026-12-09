@@ -7,10 +7,13 @@
 #include "texture/TextureManager.h"
 #include "GameScene.h"
 
-Pipeline g_pipeline;
-ShaderManager g_shader_manager;
-PSOManager g_pso_manager;
-TextureManager g_texture_manager;
+namespace Alder
+{
+    Pipeline g_pipeline;
+    ShaderManager g_shader_manager;
+    PSOManager g_pso_manager;
+    TextureManager g_texture_manager;
+}
 
 namespace
 {
@@ -22,7 +25,7 @@ namespace
      * Resource initialization is uniformly placed in `startUp()`, and destruction is placed in `shutDown()`.
      */
     void startUpInstances();
-    void gameLoop(const Window &window, GameScene &scene);
+    void gameLoop(const Alder::Window &window, GameScene &scene);
     void shutDownInstances();
 }
 
@@ -34,10 +37,10 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 
     startUpInstances();
 
-    Window window;
+    Alder::Window window;
     window.create(1024, 768, "Rhythm Game");
 
-    g_pipeline.init(window.hwnd(), window.width(), window.height());
+    Alder::g_pipeline.init(window.hwnd(), window.width(), window.height());
 
     int exitCode = EXIT_FAILURE;
 
@@ -58,9 +61,9 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 // <-- Helper Functions -->
 namespace
 {
-    void gameLoop(const Window &window, GameScene &scene)
+    void gameLoop(const Alder::Window &window, GameScene &scene)
     {
-        GE::Timer timer;
+        Alder::Timer timer;
         while (window.processMessages())
         {
             // update dt
@@ -69,31 +72,31 @@ namespace
 
             // update scene
             scene.update(window, dt);
-            g_pipeline.beginFrame();
+            Alder::g_pipeline.beginFrame();
 
             // draw
             scene.draw();
 
             // present frame
-            g_pipeline.finishFrame();
+            Alder::g_pipeline.finishFrame();
         }
 
-        g_pipeline.flushGraphicsQueue();
+        Alder::g_pipeline.flushGraphicsQueue();
     }
 
     void startUpInstances()
     {
-        g_pipeline.startUp();
-        g_shader_manager.startUp();
-        g_pso_manager.startUp();
-        g_texture_manager.startUp();
+        Alder::g_pipeline.startUp();
+        Alder::g_shader_manager.startUp();
+        Alder::g_pso_manager.startUp();
+        Alder::g_texture_manager.startUp();
     }
 
     void shutDownInstances()
     {
-        g_texture_manager.shutDown();
-        g_pso_manager.shutDown();
-        g_shader_manager.shutDown();
-        g_pipeline.shutDown();
+        Alder::g_texture_manager.shutDown();
+        Alder::g_pso_manager.shutDown();
+        Alder::g_shader_manager.shutDown();
+        Alder::g_pipeline.shutDown();
     }
 }

@@ -6,45 +6,48 @@
 
 #include "model/VertexLayoutCache.h"
 
-using Microsoft::WRL::ComPtr;
-
-class Shader;
-class Texture;
-
-class Mesh
+namespace Alder
 {
-public:
-    ComPtr<ID3D12Resource> vertexBuffer;
-    ComPtr<ID3D12Resource> indexBuffer;
-    D3D12_VERTEX_BUFFER_VIEW vbView;
-    D3D12_INDEX_BUFFER_VIEW ibView;
-    unsigned int numMeshIndices;
+    using Microsoft::WRL::ComPtr;
 
-    void init(const std::vector<STATIC_VERTEX> &vertices,
-              const std::vector<unsigned int> &indices);
+    class Shader;
+    class Texture;
 
-    void init(const void *vertices, int vertexSizeInBytes, int numVertices,
-              const unsigned int *indices, int numIndices);
-
-    void draw() const;
-};
-
-class StaticMesh
-{
-public:
-    // load or replace the mesh while the graphics queue is idle
-    bool load(const std::string &filename, const std::string &texturePath = {});
-    void draw() const;
-    void draw(const Shader &pixelShader, const std::string &textureName = "tex") const;
-    D3D12_INPUT_LAYOUT_DESC inputLayout() const;
-    std::size_t submeshCount() const;
-
-private:
-    struct Submesh
+    class Mesh
     {
-        Mesh mesh;
-        const Texture *albedo;
+    public:
+        ComPtr<ID3D12Resource> vertexBuffer;
+        ComPtr<ID3D12Resource> indexBuffer;
+        D3D12_VERTEX_BUFFER_VIEW vbView;
+        D3D12_INDEX_BUFFER_VIEW ibView;
+        unsigned int numMeshIndices;
+
+        void init(const std::vector<STATIC_VERTEX> &vertices,
+                  const std::vector<unsigned int> &indices);
+
+        void init(const void *vertices, int vertexSizeInBytes, int numVertices,
+                  const unsigned int *indices, int numIndices);
+
+        void draw() const;
     };
 
-    std::vector<Submesh> submeshes_;
-};
+    class StaticMesh
+    {
+    public:
+        // load or replace the mesh while the graphics queue is idle
+        bool load(const std::string &filename, const std::string &texturePath = {});
+        void draw() const;
+        void draw(const Shader &pixelShader, const std::string &textureName = "tex") const;
+        D3D12_INPUT_LAYOUT_DESC inputLayout() const;
+        std::size_t submeshCount() const;
+
+    private:
+        struct Submesh
+        {
+            Mesh mesh;
+            const Texture *albedo;
+        };
+
+        std::vector<Submesh> submeshes_;
+    };
+}

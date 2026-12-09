@@ -3,43 +3,46 @@
 
 #include "texture/TextureManager.h"
 
-struct TextureManagerImpl
+namespace Alder
 {
-    std::unordered_map<std::string, Texture> textures_;
-};
-
-TextureManager::TextureManager() noexcept = default;
-TextureManager::~TextureManager() = default;
-
-void TextureManager::startUp()
-{
-    impl_ = std::make_unique<TextureManagerImpl>();
-}
-
-void TextureManager::shutDown()
-{
-    impl_.reset();
-}
-
-const Texture *TextureManager::load(const std::string &filename)
-{
-    if (const Texture *texture = find(filename))
+    struct TextureManagerImpl
     {
-        return texture;
+        std::unordered_map<std::string, Texture> textures_;
+    };
+
+    TextureManager::TextureManager() noexcept = default;
+    TextureManager::~TextureManager() = default;
+
+    void TextureManager::startUp()
+    {
+        impl_ = std::make_unique<TextureManagerImpl>();
     }
 
-    Texture texture;
-    if (!texture.load(filename))
+    void TextureManager::shutDown()
     {
-        return nullptr;
+        impl_.reset();
     }
 
-    auto result = impl_->textures_.emplace(filename, std::move(texture));
-    return &result.first->second;
-}
+    const Texture *TextureManager::load(const std::string &filename)
+    {
+        if (const Texture *texture = find(filename))
+        {
+            return texture;
+        }
 
-const Texture *TextureManager::find(const std::string &filename) const
-{
-    auto it = impl_->textures_.find(filename);
-    return it != impl_->textures_.end() ? &it->second : nullptr;
+        Texture texture;
+        if (!texture.load(filename))
+        {
+            return nullptr;
+        }
+
+        auto result = impl_->textures_.emplace(filename, std::move(texture));
+        return &result.first->second;
+    }
+
+    const Texture *TextureManager::find(const std::string &filename) const
+    {
+        auto it = impl_->textures_.find(filename);
+        return it != impl_->textures_.end() ? &it->second : nullptr;
+    }
 }

@@ -1,6 +1,6 @@
 #include "base/Timer.h"
 
-namespace GE
+namespace Alder
 {
     void Timer::reset()
     {

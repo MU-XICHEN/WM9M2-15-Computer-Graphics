@@ -2,7 +2,7 @@
 
 #include <chrono>
 
-namespace GE
+namespace Alder
 {
     class Timer
     {

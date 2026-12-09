@@ -4,7 +4,7 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb/stb_image.h>
 
-namespace GE
+namespace Alder
 {
     void ImageData::PixelDeleter::operator()(unsigned char *pixels) const noexcept
     {

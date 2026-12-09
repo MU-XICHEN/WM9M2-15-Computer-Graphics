@@ -6,22 +6,25 @@
 
 #include "base/Singleton.h"
 
-struct PSOManagerImpl;
-
-class PSOManager : public Singleton
+namespace Alder
 {
-public:
-    PSOManager() noexcept;
-    virtual ~PSOManager();
+    struct PSOManagerImpl;
 
-    void startUp() override;
-    void shutDown() override;
+    class PSOManager : public Singleton
+    {
+    public:
+        PSOManager() noexcept;
+        virtual ~PSOManager();
 
-    void createPSO(const std::string &name, ID3DBlob *vs, ID3DBlob *ps, D3D12_INPUT_LAYOUT_DESC layout);
-    void bind(const std::string &name);
+        void startUp() override;
+        void shutDown() override;
 
-private:
-    std::unique_ptr<PSOManagerImpl> impl_ = nullptr;
-};
+        void createPSO(const std::string &name, ID3DBlob *vs, ID3DBlob *ps, D3D12_INPUT_LAYOUT_DESC layout);
+        void bind(const std::string &name);
 
-extern PSOManager g_pso_manager;
+    private:
+        std::unique_ptr<PSOManagerImpl> impl_ = nullptr;
+    };
+
+    extern PSOManager g_pso_manager;
+}
