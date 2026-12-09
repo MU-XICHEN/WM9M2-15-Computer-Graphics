@@ -1,6 +1,8 @@
 #pragma once
 #include <d3dcompiler.h>
 #include <d3d12shader.h>
+#include <map>
+#include <string>
 #include <vector>
 
 #include "pipeline/ConstantBuffer.h"
@@ -24,14 +26,10 @@ public:
     // update cb's variables.
     void updateConstant(const std::string &cbName, const std::string &varName, const void *data);
     void updateConstant(const std::string &varName, const void *data);
+    void updateTexturePS(const std::string &name, unsigned int heapOffset) const;
     void apply(unsigned int slotBaseIndex);
 
-    /**
-     * reflect() only fetch the layout of the shader's constant buffers,
-     * after which shader's constantBuffers_ doesn't handle the actual GPU resource binding, only describes the layout.
-     *
-     * Should be updated by cb's updateConstant() method, and then attach to a slot by SetGraphicsRootConstantBufferView(...).
-     */
+    // read constant buffer layouts and texture registers from the bytecode.
     void reflect();
 
 private:
@@ -40,4 +38,5 @@ private:
     // Note: currently, Shader only support single constant buffer in vector.
     // Because in loop of apply(), next one will override previous one immediately.
     std::vector<ConstantBuffer> constantBuffers_ = {};
+    std::map<std::string, unsigned int> textureBindPoints_;
 };

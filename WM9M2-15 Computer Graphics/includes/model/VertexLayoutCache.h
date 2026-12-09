@@ -1,6 +1,16 @@
 #pragma once
 
+#include <GEHeader/GE_Math.h>
 #include <d3d12.h>
+
+struct STATIC_VERTEX
+{
+    Vec3 pos;
+    Vec3 normal;
+    Vec4 tangent;
+    float tu;
+    float tv;
+};
 
 class VertexLayoutCache
 {

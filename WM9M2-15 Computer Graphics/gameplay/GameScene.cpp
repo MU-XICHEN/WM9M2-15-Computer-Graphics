@@ -2,18 +2,33 @@
 #include "pipeline/Pipeline.h"
 #include "pipeline/PSOManager.h"
 #include "pipeline/ShaderManager.h"
+#include "texture/TextureManager.h"
 
 bool GameScene::init(int width, int height)
 {
-    vs_shader_ = g_shader_manager.load(ShaderType::Vertex, "basic_cube_vs.txt", "resources/shaders/");
-    ps_shader_ = g_shader_manager.load(ShaderType::Pixel, "basic_cube_ps.txt", "resources/shaders/");
-    if (!vs_shader_ || !ps_shader_)
-        return false;
 
     if (!cube_.init())
         return false;
+    // load shaders.
+    vs_shader_ = g_shader_manager.load(ShaderType::Vertex, "textured_cube_vs.txt", "resources/shaders/");
+    ps_shader_ = g_shader_manager.load(ShaderType::Pixel, "textured_cube_ps.txt", "resources/shaders/");
+    if (!vs_shader_ || !ps_shader_)
+        return false;
 
-    g_pso_manager.createPSO("BasicCube", vs_shader_->bytecode(), ps_shader_->bytecode(), cube_.inputLayout());
+    /**
+     * load textures:
+     *
+     * Make sure the number of textures loaded is at least as many as the register indices used in the shader.
+     * For example, if the shader uses t1, at least two textures should be loaded, because the load() function in the texture manager increments internally.
+     *
+     * Otherwise, if only one texture is loaded but the shader uses t1, the heapOffset in `updateTexturePS()` will be 0,
+     * and the bind point will be 1, resulting in an incorrect calculation of the descriptor heap address with `heapOffset - it->second`.
+     */
+    cubeTexture_ = g_texture_manager.load("resources/models/Textures/Textures1_alb.png");
+    if (!cubeTexture_)
+        return false;
+
+    g_pso_manager.createPSO("TexturedCube", vs_shader_->bytecode(), ps_shader_->bytecode(), cube_.inputLayout());
 
     Vec4 cameraPos = Vec4(0.0f, 1.85f, 1.2f, 1.0f);
     Vec4 cubePos = Vec4(0.0f, 0.5f, 5.5f, 1.0f);
@@ -35,19 +50,15 @@ bool GameScene::init(int width, int height)
     return true;
 }
 
-void GameScene::draw()
+void GameScene::draw() const
 {
     g_pipeline.beginRenderPass();
-    g_pso_manager.bind("BasicCube");
+    g_pso_manager.bind("TexturedCube");
 
     vs_shader_->updateConstant("world", &world_);
     vs_shader_->updateConstant("viewProj", &viewProj_);
     vs_shader_->apply(CB_VS_SLOT_INDEX);
 
-    ps_shader_->updateConstant("rho", &rho_);
-    ps_shader_->updateConstant("lightDir", &lightDir_);
-    ps_shader_->updateConstant("lightColor", &lightColor_);
-    ps_shader_->updateConstant("ambient", &ambient_);
-    ps_shader_->apply(CB_PS_SLOT_INDEX);
+    ps_shader_->updateTexturePS("tex", cubeTexture_->heapOffset());
     cube_.draw();
 }

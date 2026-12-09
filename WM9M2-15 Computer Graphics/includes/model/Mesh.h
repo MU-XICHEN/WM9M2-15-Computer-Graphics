@@ -10,15 +10,6 @@
 
 using Microsoft::WRL::ComPtr;
 
-struct STATIC_VERTEX
-{
-    Vec3 pos;
-    Vec3 normal;
-    Vec4 tangent;
-    float tu;
-    float tv;
-};
-
 class Mesh
 {
 public:

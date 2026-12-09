@@ -13,7 +13,7 @@ class Window
 public:
     void create(int windowWidth, int windowHeight, const std::string &windowName);
     void updateMouse(int x, int y);
-    bool processMessages();
+    bool processMessages() const;
     HWND hwnd() const { return hwnd_; }
     int width() const { return windowWidth_; }
     int height() const { return windowHeight_; }

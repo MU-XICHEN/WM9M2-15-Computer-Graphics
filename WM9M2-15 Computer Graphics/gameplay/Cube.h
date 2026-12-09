@@ -1,20 +1,13 @@
 #pragma once
 
-#include <GEHeader/GE_Math.h>
 #include <d3d12.h>
 #include <wrl/client.h>
-
-struct CUBE_VERTEX
-{
-    Vec3 position;
-    Vec3 normal;
-};
 
 class Cube
 {
 public:
     bool init();
-    void draw();
+    void draw() const;
     D3D12_INPUT_LAYOUT_DESC inputLayout() const;
 
 private:

@@ -30,6 +30,7 @@ void Shader::reflect()
         throw std::runtime_error("Failed to read shader description");
     }
 
+    // reflect constant buffers and their variables.
     for (unsigned int i = 0; i < desc.ConstantBuffers; ++i)
     {
         ID3D12ShaderReflectionConstantBuffer *cb = reflection->GetConstantBufferByIndex(i);
@@ -70,6 +71,18 @@ void Shader::reflect()
         buffer.init(cbDesc.Size);
         constantBuffers_.push_back(std::move(buffer));
     }
+
+    // reflect textures and their bind points.
+    for (unsigned int i = 0; i < desc.BoundResources; ++i)
+    {
+        D3D12_SHADER_INPUT_BIND_DESC bindDesc = {};
+        hr = reflection->GetResourceBindingDesc(i, &bindDesc);
+        if (FAILED(hr))
+            throw std::runtime_error("Failed to reflect resource binding description");
+
+        if (bindDesc.Type == D3D_SIT_TEXTURE)
+            textureBindPoints_.emplace(bindDesc.Name, bindDesc.BindPoint);
+    }
 }
 
 void Shader::updateConstant(const std::string &cbName, const std::string &varName, const void *data)
@@ -89,6 +102,17 @@ void Shader::updateConstant(const std::string &varName, const void *data)
     {
         cb.update(varName, data);
     }
+}
+
+void Shader::updateTexturePS(const std::string &name, unsigned int heapOffset) const
+{
+    auto it = textureBindPoints_.find(name);
+    if (it == textureBindPoints_.end())
+        return;
+
+    // place the texture at its reflected register relative to the table start.
+    const auto handle = g_pipeline.srvHeap().getGPUHandle(heapOffset - it->second);
+    g_pipeline.getCommandList()->SetGraphicsRootDescriptorTable(SRV_TABLE_SLOT_INDEX, handle);
 }
 
 void Shader::apply(unsigned int slotBaseIndex)

@@ -26,6 +26,8 @@ namespace
     void shutDownInstances();
 }
 
+// <-- WinMain -->
+
 int WINAPI
 WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
@@ -45,6 +47,7 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
     return EXIT_SUCCESS;
 }
 
+// <-- Helper Functions -->
 namespace
 {
     using namespace std::chrono;

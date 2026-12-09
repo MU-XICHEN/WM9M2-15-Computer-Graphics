@@ -111,7 +111,7 @@ void Window::updateMouse(int x, int y)
     mouseY_ = y;
 }
 
-bool Window::processMessages()
+bool Window::processMessages() const
 {
     MSG msg;
     ZeroMemory(&msg, sizeof(MSG));

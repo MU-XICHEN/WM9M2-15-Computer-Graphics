@@ -1,52 +1,53 @@
 #include "Cube.h"
+#include "model/VertexLayoutCache.h"
 #include "pipeline/Pipeline.h"
 
 bool Cube::init()
 {
-    // two triangles per face, 6 faces, 36 vertices in total.
-    const CUBE_VERTEX vertices[] = {
-        // Front (-Z).
-        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}},
-        {{-0.5f, 0.5f, -0.5f}, {0, 0, -1}},
-        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}},
-        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}},
-        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}},
-        {{0.5f, -0.5f, -0.5f}, {0, 0, -1}},
-        // Back (+Z).
-        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}},
-        {{0.5f, -0.5f, 0.5f}, {0, 0, 1}},
-        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}},
-        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}},
-        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}},
-        {{-0.5f, 0.5f, 0.5f}, {0, 0, 1}},
-        // Left (-X).
-        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}},
-        {{-0.5f, 0.5f, 0.5f}, {-1, 0, 0}},
-        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}},
-        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}},
-        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}},
-        {{-0.5f, -0.5f, -0.5f}, {-1, 0, 0}},
-        // Right (+X).
-        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}},
-        {{0.5f, 0.5f, -0.5f}, {1, 0, 0}},
-        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}},
-        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}},
-        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}},
-        {{0.5f, -0.5f, 0.5f}, {1, 0, 0}},
-        // Top (+Y).
-        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}},
-        {{-0.5f, 0.5f, 0.5f}, {0, 1, 0}},
-        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}},
-        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}},
-        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}},
-        {{0.5f, 0.5f, -0.5f}, {0, 1, 0}},
-        // Bottom (-Y).
-        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}},
-        {{-0.5f, -0.5f, -0.5f}, {0, -1, 0}},
-        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}},
-        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}},
-        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}},
-        {{0.5f, -0.5f, 0.5f}, {0, -1, 0}}};
+    // map the full texture onto each face.
+    const STATIC_VERTEX vertices[] = {
+        // front (-Z).
+        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}, {}, 0, 1},
+        {{-0.5f, 0.5f, -0.5f}, {0, 0, -1}, {}, 0, 0},
+        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}, {}, 1, 0},
+        {{-0.5f, -0.5f, -0.5f}, {0, 0, -1}, {}, 0, 1},
+        {{0.5f, 0.5f, -0.5f}, {0, 0, -1}, {}, 1, 0},
+        {{0.5f, -0.5f, -0.5f}, {0, 0, -1}, {}, 1, 1},
+        // back (+Z).
+        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}, {}, 1, 1},
+        {{0.5f, -0.5f, 0.5f}, {0, 0, 1}, {}, 0, 1},
+        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}, {}, 0, 0},
+        {{-0.5f, -0.5f, 0.5f}, {0, 0, 1}, {}, 1, 1},
+        {{0.5f, 0.5f, 0.5f}, {0, 0, 1}, {}, 0, 0},
+        {{-0.5f, 0.5f, 0.5f}, {0, 0, 1}, {}, 1, 0},
+        // left (-X).
+        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}, {}, 0, 1},
+        {{-0.5f, 0.5f, 0.5f}, {-1, 0, 0}, {}, 0, 0},
+        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}, {}, 1, 0},
+        {{-0.5f, -0.5f, 0.5f}, {-1, 0, 0}, {}, 0, 1},
+        {{-0.5f, 0.5f, -0.5f}, {-1, 0, 0}, {}, 1, 0},
+        {{-0.5f, -0.5f, -0.5f}, {-1, 0, 0}, {}, 1, 1},
+        // right (+X).
+        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}, {}, 0, 1},
+        {{0.5f, 0.5f, -0.5f}, {1, 0, 0}, {}, 0, 0},
+        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}, {}, 1, 0},
+        {{0.5f, -0.5f, -0.5f}, {1, 0, 0}, {}, 0, 1},
+        {{0.5f, 0.5f, 0.5f}, {1, 0, 0}, {}, 1, 0},
+        {{0.5f, -0.5f, 0.5f}, {1, 0, 0}, {}, 1, 1},
+        // top (+Y).
+        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}, {}, 0, 1},
+        {{-0.5f, 0.5f, 0.5f}, {0, 1, 0}, {}, 0, 0},
+        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}, {}, 1, 0},
+        {{-0.5f, 0.5f, -0.5f}, {0, 1, 0}, {}, 0, 1},
+        {{0.5f, 0.5f, 0.5f}, {0, 1, 0}, {}, 1, 0},
+        {{0.5f, 0.5f, -0.5f}, {0, 1, 0}, {}, 1, 1},
+        // bottom (-Y).
+        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}, {}, 0, 1},
+        {{-0.5f, -0.5f, -0.5f}, {0, -1, 0}, {}, 0, 0},
+        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}, {}, 1, 0},
+        {{-0.5f, -0.5f, 0.5f}, {0, -1, 0}, {}, 0, 1},
+        {{0.5f, -0.5f, -0.5f}, {0, -1, 0}, {}, 1, 0},
+        {{0.5f, -0.5f, 0.5f}, {0, -1, 0}, {}, 1, 1}};
 
     D3D12_HEAP_PROPERTIES heapProps = {};
     heapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
@@ -77,7 +78,7 @@ bool Cube::init()
                               D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 
     vbView_.BufferLocation = vertexBuffer_->GetGPUVirtualAddress();
-    vbView_.StrideInBytes = sizeof(CUBE_VERTEX);
+    vbView_.StrideInBytes = sizeof(STATIC_VERTEX);
     vbView_.SizeInBytes = sizeof(vertices);
 
     return true;
@@ -85,15 +86,10 @@ bool Cube::init()
 
 D3D12_INPUT_LAYOUT_DESC Cube::inputLayout() const
 {
-    static const D3D12_INPUT_ELEMENT_DESC elements[] = {
-        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
-         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
-        {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
-         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}};
-    return {elements, 2};
+    return VertexLayoutCache::getStaticLayout();
 }
 
-void Cube::draw()
+void Cube::draw() const
 {
     g_pipeline.getCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     g_pipeline.getCommandList()->IASetVertexBuffers(0, 1, &vbView_);
