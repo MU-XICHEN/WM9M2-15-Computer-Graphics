@@ -8,6 +8,7 @@
 
 using Microsoft::WRL::ComPtr;
 
+class Shader;
 class Texture;
 
 class Mesh

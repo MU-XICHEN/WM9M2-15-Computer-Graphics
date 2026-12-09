@@ -5,29 +5,6 @@
 #include "texture/TextureManager.h"
 #include "pipeline/Pipeline.h"
 
-namespace
-{
-    const Texture *loadAlbedo(const std::filesystem::path &modelPath, std::filesystem::path albedoPath)
-    {
-        if (!albedoPath.empty())
-        {
-            // resolve the exporter's Models/ prefix from the model directory
-            const auto prefix = *albedoPath.begin();
-            if (prefix == "Models" || prefix == "models")
-                albedoPath = albedoPath.lexically_relative(prefix);
-            else if (!albedoPath.has_parent_path())
-                albedoPath = std::filesystem::path("Textures") / albedoPath;
-
-            const auto texturePath = (modelPath.parent_path() / albedoPath).lexically_normal();
-            if (const Texture *texture = g_texture_manager.load(texturePath.generic_string()))
-                return texture;
-        }
-
-        // bind a placeholder so untextured submeshes still draw with the same shader
-        return g_texture_manager.load("resources/models/Textures/One_alb.png");
-    }
-}
-
 void Mesh::init(const std::vector<STATIC_VERTEX> &vertices,
                 const std::vector<unsigned int> &indices)
 {
@@ -95,11 +72,9 @@ void Mesh::draw() const
 }
 
 // StaticMesh implementation
-
 bool StaticMesh::load(const std::string &filename)
 {
-    const std::filesystem::path modelPath(filename);
-    if (!std::filesystem::is_regular_file(modelPath))
+    if (!std::filesystem::is_regular_file(filename))
         return false;
 
     GEMLoader::GEMModelLoader loader;
@@ -108,6 +83,7 @@ bool StaticMesh::load(const std::string &filename)
     if (gemMeshes.empty())
         return false;
 
+    // transfer GEM meshes to submeshes
     std::vector<Submesh> submeshes;
     submeshes.reserve(gemMeshes.size());
     for (auto &gemMesh : gemMeshes)
@@ -115,7 +91,16 @@ bool StaticMesh::load(const std::string &filename)
         if (gemMesh.verticesStatic.empty() || gemMesh.indices.empty())
             return false;
 
-        const Texture *albedo = loadAlbedo(modelPath, gemMesh.material.find("albedo").getValue());
+        /**
+         * Note:
+         * make sure the albedo path is relative to the runtime working directory.
+         * For example, model's path is "resources/models/MyModel.gem",
+         * then the albedo texture should be "resources/models/Textures/MyTexture_alb.png"
+         *
+         * This way, `albedoPath` will directly load the correct texture.
+         */
+        const auto albedoPath = gemMesh.material.find("albedo").getValue();
+        const Texture *albedo = albedoPath.empty() ? nullptr : g_texture_manager.load(albedoPath);
         if (!albedo)
             return false;
 
@@ -123,11 +108,11 @@ bool StaticMesh::load(const std::string &filename)
         vertices.reserve(gemMesh.verticesStatic.size());
         for (const auto &v : gemMesh.verticesStatic)
         {
-            vertices.push_back({{v.position.x, v.position.y, v.position.z},
-                                {v.normal.x, v.normal.y, v.normal.z},
-                                {v.tangent.x, v.tangent.y, v.tangent.z, v.tangent.w},
-                                v.u,
-                                v.v});
+            vertices.push_back({.pos = {v.position.x, v.position.y, v.position.z},
+                                .normal = {v.normal.x, v.normal.y, v.normal.z},
+                                .tangent = {v.tangent.x, v.tangent.y, v.tangent.z, v.tangent.w},
+                                .tu = v.u,
+                                .tv = v.v});
         }
 
         auto &submesh = submeshes.emplace_back();
