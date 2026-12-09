@@ -1,10 +1,13 @@
 #pragma once
 
-// the legacy vector overload narrows counts before forwarding to the mesh upload.
 #include "model/Mesh.h"
 
 namespace GE
 {
+
+    /**
+     * Generates procedural geometry(Mesh) for basic shapes like planes, cubes, and spheres.
+     */
 
     // Plane
     class Plane

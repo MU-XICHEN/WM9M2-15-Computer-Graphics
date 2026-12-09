@@ -9,6 +9,7 @@
 
 namespace GE
 {
+    // Plane
     bool Plane::init(float width, float depth, float tileU, float tileV)
     {
         if (!(width > 0.0f && depth > 0.0f && tileU > 0.0f && tileV > 0.0f))
@@ -43,6 +44,7 @@ namespace GE
         return VertexLayoutCache::getStaticLayout();
     }
 
+    // Cube
     bool Cube::init(float width, float height, float depth)
     {
         if (!(width > 0.0f && height > 0.0f && depth > 0.0f))
@@ -102,6 +104,7 @@ namespace GE
         return VertexLayoutCache::getStaticLayout();
     }
 
+    // Sphere
     bool Sphere::init(float radius, int rings, int segments)
     {
         if (!(radius > 0.0f) || rings < 2 || segments < 3)
