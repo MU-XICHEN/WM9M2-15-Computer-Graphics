@@ -1,5 +1,5 @@
 #include <Windows.h>
-#include <chrono>
+#include "base/Timer.h"
 #include "window/Window.h"
 #include "pipeline/Pipeline.h"
 #include "pipeline/ShaderManager.h"
@@ -22,7 +22,7 @@ namespace
      * Resource initialization is uniformly placed in `startUp()`, and destruction is placed in `shutDown()`.
      */
     void startUpInstances();
-    void gameLoop(const Window &window, const GameScene &scene);
+    void gameLoop(const Window &window, GameScene &scene);
     void shutDownInstances();
 }
 
@@ -58,14 +58,23 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 // <-- Helper Functions -->
 namespace
 {
-    using namespace std::chrono;
-
-    void gameLoop(const Window &window, const GameScene &scene)
+    void gameLoop(const Window &window, GameScene &scene)
     {
+        GE::Timer timer;
         while (window.processMessages())
         {
+            // update dt
+            timer.tick();
+            const float dt = timer.dt();
+
+            // update scene
+            scene.update(window, dt);
             g_pipeline.beginFrame();
+
+            // draw
             scene.draw();
+
+            // present frame
             g_pipeline.finishFrame();
         }
 
@@ -86,13 +95,5 @@ namespace
         g_pso_manager.shutDown();
         g_shader_manager.shutDown();
         g_pipeline.shutDown();
-    }
-
-    // current frame time
-    void updateTimeInfo(steady_clock::time_point &previousFrameTime, float &dt)
-    {
-        const auto currentFrameTime = steady_clock::now();
-        dt = duration<float>(currentFrameTime - previousFrameTime).count();
-        previousFrameTime = currentFrameTime;
     }
 }

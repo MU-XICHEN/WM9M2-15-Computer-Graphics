@@ -30,25 +30,28 @@ bool GameScene::init(int width, int height)
 
     g_pso_manager.createPSO("TexturedCube", vs_shader_->bytecode(), ps_shader_->bytecode(), cube_.inputLayout());
 
-    cameraPos_ = Vec3(0.0f, 1.85f, 1.2f);
-
-    Vec4 cubePos = Vec4(0.0f, 0.5f, 5.5f, 1.0f);
-    Vec4 up = Vec4(0.0f, 1.0f, 0.0f, 0.0f);
-    // view matrix
-    const Matrix view = Matrix::lookAt(Vec4(cameraPos_), cubePos, up);
-
-    // projection matrix
+    // set up camera and matrices
+    const Vec3 cubePos(0.0f, 0.5f, 5.5f);
+    camera_.setPosition(Vec3(0.0f, 1.85f, 1.2f));
+    camera_.lookAt(cubePos);
     const float fov = 52.0f * std::numbers::pi_v<float> / 180.0f;
-    const Matrix projection = Matrix::createProjectiveMatrix(fov, static_cast<float>(width) / height, 0.1f, 10.0f);
+    camera_.setProjection(fov, static_cast<float>(width) / height, 0.1f, 10.0f);
 
-    // view-projection matrix
-    viewProj_ = projection * view;
+    viewProj_ = camera_.viewProjMatrix();
+    cameraPos_ = camera_.position();
 
     // world matrix: rotate, then translate.
-    world_ = Matrix::translation(Vec3(cubePos.x, cubePos.y, cubePos.z)) * Matrix::rotationY(0.4f);
+    world_ = Matrix::translation(cubePos) * Matrix::rotationY(0.4f);
 
     g_pipeline.setClearColor(0.84f, 0.87f, 0.91f, 1.0f);
     return true;
+}
+
+void GameScene::update(const Window &window, float dt)
+{
+    camera_.update(window, dt);
+    viewProj_ = camera_.viewProjMatrix();
+    cameraPos_ = camera_.position();
 }
 
 void GameScene::draw() const

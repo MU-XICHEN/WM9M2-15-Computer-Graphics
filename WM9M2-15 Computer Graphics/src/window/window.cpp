@@ -6,6 +6,10 @@
 
 Window *g_window = nullptr;
 
+constexpr int MOUSE_BUTTON_LEFT = 0;
+constexpr int MOUSE_BUTTON_RIGHT = 1;
+constexpr int MOUSE_BUTTON_MIDDLE = 2;
+
 /**
  * Window Shutdown Flow:
  *
@@ -33,12 +37,28 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM l
             g_window->keys_[(unsigned int)wParam] = false;
         return 0;
     case WM_LBUTTONDOWN:
-        if (g_window)
-            g_window->mouseButtons_[0] = true;
-        return 0;
     case WM_LBUTTONUP:
         if (g_window)
-            g_window->mouseButtons_[0] = false;
+        {
+            g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window->mouseButtons_[MOUSE_BUTTON_LEFT] = uMsg == WM_LBUTTONDOWN;
+        }
+        return 0;
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONUP:
+        if (g_window)
+        {
+            g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window->mouseButtons_[MOUSE_BUTTON_RIGHT] = uMsg == WM_RBUTTONDOWN;
+        }
+        return 0;
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONUP:
+        if (g_window)
+        {
+            g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window->mouseButtons_[MOUSE_BUTTON_MIDDLE] = uMsg == WM_MBUTTONDOWN;
+        }
         return 0;
     case WM_MOUSEMOVE:
         if (g_window)
@@ -107,12 +127,24 @@ void Window::create(int windowWidth, int windowHeight, const std::string &window
 
 void Window::updateMouse(int x, int y)
 {
+    // use the first reported position as the baseline
+    if (hasMousePosition_)
+    {
+        mouseDeltaX_ += x - mouseX_;
+        mouseDeltaY_ += y - mouseY_;
+    }
+
     mouseX_ = x;
     mouseY_ = y;
+    hasMousePosition_ = true;
 }
 
 bool Window::processMessages() const
 {
+    // start a new frame before dispatching input messages
+    mouseDeltaX_ = 0;
+    mouseDeltaY_ = 0;
+
     MSG msg;
     ZeroMemory(&msg, sizeof(MSG));
 
