@@ -4,12 +4,10 @@
 
 namespace Alder
 {
-    class Window;
-
     class Camera
     {
     public:
-        void update(const Window &window, float dt);
+        void update(float dt);
 
         void setPosition(const Vec3 &position);
         const Vec3 &position() const { return position_; }

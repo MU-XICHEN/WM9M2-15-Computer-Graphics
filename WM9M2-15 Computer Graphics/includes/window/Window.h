@@ -1,49 +1,47 @@
 #pragma once
+#include <memory>
 #include <string>
 #include <Windows.h>
+
+#include "base/Singleton.h"
 
 #define WINDOW_GET_X_LPARAM(lp) ((int)(short)LOWORD(lp))
 #define WINDOW_GET_Y_LPARAM(lp) ((int)(short)HIWORD(lp))
 
 namespace Alder
 {
-    class Window
-    {
+    struct WindowImpl;
 
+    class Window : public Singleton
+    {
         friend LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 
     public:
+        Window() noexcept;
+        ~Window();
+
+        void startUp() override;
+        void shutDown() override;
+
         void create(int windowWidth, int windowHeight, const std::string &windowName);
         void updateMouse(int x, int y);
         bool processMessages() const;
-        HWND hwnd() const { return hwnd_; }
-        int width() const { return windowWidth_; }
-        int height() const { return windowHeight_; }
+        HWND hwnd() const;
+        int width() const;
+        int height() const;
 
         // keyboard
-        bool isKeyDown(int key) const { return key >= 0 && key < 256 && keys_[key]; }
+        bool isKeyDown(int key) const;
         // mouse
-        bool isMouseButtonDown(int button) const { return button >= 0 && button < 3 && mouseButtons_[button]; }
-        int mouseX() const { return mouseX_; }
-        int mouseY() const { return mouseY_; }
-        int mouseDeltaX() const { return mouseDeltaX_; }
-        int mouseDeltaY() const { return mouseDeltaY_; }
+        bool isMouseButtonDown(int button) const;
+        int mouseX() const;
+        int mouseY() const;
+        int mouseDeltaX() const;
+        int mouseDeltaY() const;
 
     private:
-        HWND hwnd_;
-        HINSTANCE hInstance_;
-        std::string windowName_;
-        int windowWidth_;
-        int windowHeight_;
-
-        // keyboard
-        bool keys_[256] = {false};
-        // mouse
-        int mouseX_ = 0;
-        int mouseY_ = 0;
-        bool mouseButtons_[3] = {false};
-        bool hasMousePosition_ = false;
-        mutable int mouseDeltaX_ = 0;
-        mutable int mouseDeltaY_ = 0;
+        std::unique_ptr<WindowImpl> impl_ = nullptr;
     };
+
+    extern Window g_window;
 }

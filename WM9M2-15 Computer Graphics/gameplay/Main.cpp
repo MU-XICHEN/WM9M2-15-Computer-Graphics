@@ -9,6 +9,7 @@
 
 namespace Alder
 {
+    Window g_window;
     Pipeline g_pipeline;
     ShaderManager g_shader_manager;
     PSOManager g_pso_manager;
@@ -25,7 +26,7 @@ namespace
      * Resource initialization is uniformly placed in `startUp()`, and destruction is placed in `shutDown()`.
      */
     void startUpInstances();
-    void gameLoop(const Alder::Window &window, GameScene &scene);
+    void gameLoop(GameScene &scene);
     void shutDownInstances();
 }
 
@@ -37,19 +38,18 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 
     startUpInstances();
 
-    Alder::Window window;
-    window.create(1024, 768, "Rhythm Game");
+    Alder::g_window.create(1024, 768, "Rhythm Game");
 
-    Alder::g_pipeline.init(window.hwnd(), window.width(), window.height());
+    Alder::g_pipeline.init(Alder::g_window.hwnd(), Alder::g_window.width(), Alder::g_window.height());
 
     int exitCode = EXIT_FAILURE;
 
     // use a scoped block to ensure GameScene destructs before shutting down instances.
     {
         GameScene scene;
-        if (scene.init(window.width(), window.height()))
+        if (scene.init(Alder::g_window.width(), Alder::g_window.height()))
         {
-            gameLoop(window, scene);
+            gameLoop(scene);
             exitCode = EXIT_SUCCESS;
         }
     }
@@ -61,17 +61,17 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 // <-- Helper Functions -->
 namespace
 {
-    void gameLoop(const Alder::Window &window, GameScene &scene)
+    void gameLoop(GameScene &scene)
     {
         Alder::Timer timer;
-        while (window.processMessages())
+        while (Alder::g_window.processMessages())
         {
             // update dt
             timer.tick();
             const float dt = timer.dt();
 
             // update scene
-            scene.update(window, dt);
+            scene.update(dt);
             Alder::g_pipeline.beginFrame();
 
             // draw
@@ -86,6 +86,7 @@ namespace
 
     void startUpInstances()
     {
+        Alder::g_window.startUp();
         Alder::g_pipeline.startUp();
         Alder::g_shader_manager.startUp();
         Alder::g_pso_manager.startUp();
@@ -98,5 +99,6 @@ namespace
         Alder::g_pso_manager.shutDown();
         Alder::g_shader_manager.shutDown();
         Alder::g_pipeline.shutDown();
+        Alder::g_window.shutDown();
     }
 }

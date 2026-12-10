@@ -7,17 +7,17 @@
 
 namespace Alder
 {
-    void Camera::update(const Window &window, float dt)
+    void Camera::update(float dt)
     {
         constexpr float sensitivity = 0.003f;
         constexpr float moveSpeed = 2.5f; // units per second
 
         // client-space y increases downward.
-        rotate(window.mouseDeltaX() * sensitivity, -window.mouseDeltaY() * sensitivity);
+        rotate(g_window.mouseDeltaX() * sensitivity, -g_window.mouseDeltaY() * sensitivity);
 
         // move the camera.
-        const float right = static_cast<float>(window.isKeyDown('D') - window.isKeyDown('A'));
-        const float forward = static_cast<float>(window.isKeyDown('W') - window.isKeyDown('S'));
+        const float right = static_cast<float>(g_window.isKeyDown('D') - g_window.isKeyDown('A'));
+        const float forward = static_cast<float>(g_window.isKeyDown('W') - g_window.isKeyDown('S'));
         if (right != 0.0f || forward != 0.0f)
         {
             const float moveStep = moveSpeed * dt;

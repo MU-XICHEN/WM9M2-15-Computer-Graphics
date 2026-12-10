@@ -40,9 +40,9 @@ bool GameScene::init(int width, int height)
     return true;
 }
 
-void GameScene::update(const Alder::Window &window, float dt)
+void GameScene::update(float dt)
 {
-    camera_.update(window, dt);
+    camera_.update(dt);
     viewProj_ = camera_.viewProjMatrix();
 }
 

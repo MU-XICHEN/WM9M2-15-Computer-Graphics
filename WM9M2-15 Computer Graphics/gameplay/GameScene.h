@@ -6,16 +6,11 @@
 #include "pipeline/Shader.h"
 #include "render/Camera.h"
 
-namespace Alder
-{
-    class Window;
-}
-
 class GameScene
 {
 public:
     bool init(int width, int height);
-    void update(const Alder::Window &window, float dt);
+    void update(float dt);
     void draw() const;
 
 private:

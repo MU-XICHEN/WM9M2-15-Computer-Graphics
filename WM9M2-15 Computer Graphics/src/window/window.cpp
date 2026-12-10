@@ -1,12 +1,30 @@
 #include <string>
-#include <d3d12.h>
-#include <dxgi1_6.h>
-#include <d3dcompiler.h>
 #include "window/Window.h"
 
 namespace Alder
 {
-    Window *g_window = nullptr;
+    struct WindowImpl
+    {
+        HWND hwnd_ = nullptr;
+        HINSTANCE hInstance_ = GetModuleHandle(NULL);
+        std::string windowName_;
+        bool classRegistered_ = false;
+        int windowWidth_ = 0;
+        int windowHeight_ = 0;
+
+        // keyboard
+        bool keys_[256] = {false};
+        // mouse
+        int mouseX_ = 0;
+        int mouseY_ = 0;
+        bool mouseButtons_[3] = {false};
+        bool hasMousePosition_ = false;
+        int mouseDeltaX_ = 0;
+        int mouseDeltaY_ = 0;
+    };
+
+    Window::Window() noexcept = default;
+    Window::~Window() = default;
 
     constexpr int MOUSE_BUTTON_LEFT = 0;
     constexpr int MOUSE_BUTTON_RIGHT = 1;
@@ -20,7 +38,7 @@ namespace Alder
      *        └─ DefWindowProc(WM_CLOSE)
      *             └─ DestroyWindow(hwnd)               // Synchronous teardown in same thread
      *                  ├─ 1. WindowProc(WM_DESTROY)    // PostQuitMessage(0) queues WM_QUIT
-     *                  ├─ 2. WindowProc(WM_NCDESTROY)  // hwnd_ = nullptr; g_window = nullptr;
+     *                  ├─ 2. WindowProc(WM_NCDESTROY)  // hwnd_ = nullptr;
      *                  └─ 3. DestroyWindow returns     // OS destroys HWND
      *
      * // Now, the window has been destroyed completely.
@@ -31,71 +49,77 @@ namespace Alder
         switch (uMsg)
         {
         case WM_KEYDOWN:
-            if (g_window)
-                g_window->keys_[(unsigned int)wParam] = true;
+            g_window.impl_->keys_[(unsigned int)wParam] = true;
             return 0;
         case WM_KEYUP:
-            if (g_window)
-                g_window->keys_[(unsigned int)wParam] = false;
+            g_window.impl_->keys_[(unsigned int)wParam] = false;
             return 0;
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP:
-            if (g_window)
-            {
-                g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
-                g_window->mouseButtons_[MOUSE_BUTTON_LEFT] = uMsg == WM_LBUTTONDOWN;
-            }
+            g_window.updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window.impl_->mouseButtons_[MOUSE_BUTTON_LEFT] = uMsg == WM_LBUTTONDOWN;
             return 0;
         case WM_RBUTTONDOWN:
         case WM_RBUTTONUP:
-            if (g_window)
-            {
-                g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
-                g_window->mouseButtons_[MOUSE_BUTTON_RIGHT] = uMsg == WM_RBUTTONDOWN;
-            }
+            g_window.updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window.impl_->mouseButtons_[MOUSE_BUTTON_RIGHT] = uMsg == WM_RBUTTONDOWN;
             return 0;
         case WM_MBUTTONDOWN:
         case WM_MBUTTONUP:
-            if (g_window)
-            {
-                g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
-                g_window->mouseButtons_[MOUSE_BUTTON_MIDDLE] = uMsg == WM_MBUTTONDOWN;
-            }
+            g_window.updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window.impl_->mouseButtons_[MOUSE_BUTTON_MIDDLE] = uMsg == WM_MBUTTONDOWN;
             return 0;
         case WM_MOUSEMOVE:
-            if (g_window)
-                g_window->updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
+            g_window.updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
             return 0;
         case WM_DESTROY:
-            // Destroy business logic or resources associated with the window before quitting, and post quit message.
+            // destroy business logic or resources associated with the window after the message loop exits, and post quit message here.
             PostQuitMessage(0);
             return 0;
         case WM_NCDESTROY:
             // This is the final message received before the window is destroyed.
-            if (g_window)
-            {
-                g_window->hwnd_ = nullptr;
-                g_window = nullptr;
-            }
-            return 0;
+            // the singleton remains alive after its native window is gone.
+            g_window.impl_->hwnd_ = nullptr;
+            break;
         }
         return DefWindowProc(hwnd, uMsg, wParam, lParam);
     }
 
+    void Window::startUp()
+    {
+        impl_ = std::make_unique<WindowImpl>();
+    }
+
+    void Window::shutDown()
+    {
+        // the close button may have already destroyed the native window.
+        if (impl_->hwnd_)
+        {
+            DestroyWindow(impl_->hwnd_);
+        }
+
+        if (impl_->classRegistered_)
+        {
+            const std::wstring wname(impl_->windowName_.begin(), impl_->windowName_.end());
+            UnregisterClass(wname.c_str(), impl_->hInstance_);
+        }
+
+        impl_.reset();
+    }
+
     void Window::create(int windowWidth, int windowHeight, const std::string &windowName)
     {
-        windowWidth_ = windowWidth;
-        windowHeight_ = windowHeight;
+        impl_->windowWidth_ = windowWidth;
+        impl_->windowHeight_ = windowHeight;
 
         // Initialization code for the window goes here
         WNDCLASSEX wc = {0};
-        hInstance_ = GetModuleHandle(NULL);
-        windowName_ = windowName;
+        impl_->windowName_ = windowName;
         wc.style = CS_HREDRAW | CS_VREDRAW | CS_OWNDC;
         wc.lpfnWndProc = WindowProc;
         wc.cbClsExtra = 0;
         wc.cbWndExtra = 0;
-        wc.hInstance = hInstance_;
+        wc.hInstance = impl_->hInstance_;
         wc.hIcon = LoadIcon(NULL, IDI_WINLOGO);
         wc.hIconSm = wc.hIcon;
         wc.hCursor = LoadCursor(NULL, IDC_ARROW);
@@ -104,13 +128,13 @@ namespace Alder
         std::wstring wname = std::wstring(windowName.begin(), windowName.end());
         wc.lpszClassName = wname.c_str();
         wc.cbSize = sizeof(WNDCLASSEX);
-        RegisterClassEx(&wc);
+        impl_->classRegistered_ = RegisterClassEx(&wc) != 0;
 
         DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
         RECT windowRect = {0, 0, static_cast<LONG>(windowWidth), static_cast<LONG>(windowHeight)};
         AdjustWindowRect(&windowRect, WS_OVERLAPPEDWINDOW, FALSE);
 
-        hwnd_ = CreateWindowEx(
+        impl_->hwnd_ = CreateWindowEx(
             WS_EX_APPWINDOW,
             wname.c_str(),
             wname.c_str(),
@@ -121,31 +145,29 @@ namespace Alder
             windowRect.bottom - windowRect.top,
             NULL,
             NULL,
-            hInstance_,
-            this);
-
-        g_window = this;
+            impl_->hInstance_,
+            NULL);
     }
 
     void Window::updateMouse(int x, int y)
     {
         // use the first reported position as the baseline
-        if (hasMousePosition_)
+        if (impl_->hasMousePosition_)
         {
-            mouseDeltaX_ += x - mouseX_;
-            mouseDeltaY_ += y - mouseY_;
+            impl_->mouseDeltaX_ += x - impl_->mouseX_;
+            impl_->mouseDeltaY_ += y - impl_->mouseY_;
         }
 
-        mouseX_ = x;
-        mouseY_ = y;
-        hasMousePosition_ = true;
+        impl_->mouseX_ = x;
+        impl_->mouseY_ = y;
+        impl_->hasMousePosition_ = true;
     }
 
     bool Window::processMessages() const
     {
         // start a new frame before dispatching input messages
-        mouseDeltaX_ = 0;
-        mouseDeltaY_ = 0;
+        impl_->mouseDeltaX_ = 0;
+        impl_->mouseDeltaY_ = 0;
 
         MSG msg;
         ZeroMemory(&msg, sizeof(MSG));
@@ -170,8 +192,26 @@ namespace Alder
 
             // Handle messages.
             TranslateMessage(&msg);
-            DispatchMessage(&msg); // WM_QUIT will destroy the window in window procedure.
+            DispatchMessage(&msg); // WM_CLOSE will destroy the window in window procedure.
         }
         return running;
     }
+
+    HWND Window::hwnd() const { return impl_->hwnd_; }
+
+    int Window::width() const { return impl_->windowWidth_; }
+
+    int Window::height() const { return impl_->windowHeight_; }
+
+    bool Window::isKeyDown(int key) const { return key >= 0 && key < 256 && impl_->keys_[key]; }
+
+    bool Window::isMouseButtonDown(int button) const { return button >= 0 && button < 3 && impl_->mouseButtons_[button]; }
+
+    int Window::mouseX() const { return impl_->mouseX_; }
+
+    int Window::mouseY() const { return impl_->mouseY_; }
+
+    int Window::mouseDeltaX() const { return impl_->mouseDeltaX_; }
+
+    int Window::mouseDeltaY() const { return impl_->mouseDeltaY_; }
 }
