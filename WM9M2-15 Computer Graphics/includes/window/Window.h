@@ -38,8 +38,12 @@ namespace Alder
         int mouseY() const;
         int mouseDeltaX() const;
         int mouseDeltaY() const;
+        void clipMouseToWindow() const;
 
     private:
+        void lockMouse();
+        void unlockMouse();
+
         std::unique_ptr<WindowImpl> impl_ = nullptr;
     };
 

@@ -21,6 +21,8 @@ namespace Alder
         bool hasMousePosition_ = false;
         int mouseDeltaX_ = 0;
         int mouseDeltaY_ = 0;
+        bool cursorLocked_ = false;
+        POINT mouseCenter_ = {0, 0}; // client center in screen coordinates
     };
 
     Window::Window() noexcept = default;
@@ -48,8 +50,33 @@ namespace Alder
     {
         switch (uMsg)
         {
+        case WM_SETFOCUS:
+        case WM_MOVE:
+            // keep a released cursor free when focus or window geometry changes
+            if (g_window.impl_->cursorLocked_)
+            {
+                g_window.lockMouse();
+            }
+            return 0;
+        case WM_SIZE:
+            if (wParam == SIZE_MINIMIZED)
+            {
+                g_window.unlockMouse();
+            }
+            else if (g_window.impl_->cursorLocked_)
+            {
+                g_window.lockMouse();
+            }
+            return 0;
+        case WM_KILLFOCUS:
+            g_window.unlockMouse();
+            return 0;
         case WM_KEYDOWN:
             g_window.impl_->keys_[(unsigned int)wParam] = true;
+            if (wParam == VK_ESCAPE)
+            {
+                g_window.unlockMouse();
+            }
             return 0;
         case WM_KEYUP:
             g_window.impl_->keys_[(unsigned int)wParam] = false;
@@ -58,6 +85,11 @@ namespace Alder
         case WM_LBUTTONUP:
             g_window.updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
             g_window.impl_->mouseButtons_[MOUSE_BUTTON_LEFT] = uMsg == WM_LBUTTONDOWN;
+            // only client-area presses recapture the cursor
+            if (uMsg == WM_LBUTTONDOWN && !g_window.impl_->cursorLocked_)
+            {
+                g_window.lockMouse();
+            }
             return 0;
         case WM_RBUTTONDOWN:
         case WM_RBUTTONUP:
@@ -73,6 +105,7 @@ namespace Alder
             g_window.updateMouse(WINDOW_GET_X_LPARAM(lParam), WINDOW_GET_Y_LPARAM(lParam));
             return 0;
         case WM_DESTROY:
+            g_window.unlockMouse();
             // destroy business logic or resources associated with the window after the message loop exits, and post quit message here.
             PostQuitMessage(0);
             return 0;
@@ -85,6 +118,73 @@ namespace Alder
         return DefWindowProc(hwnd, uMsg, wParam, lParam);
     }
 
+    // Restricts the mouse cursor to the window's client area
+    void Window::clipMouseToWindow() const
+    {
+        // creation messages can arrive before CreateWindowEx returns the handle
+        if (!impl_->hwnd_)
+        {
+            return;
+        }
+
+        RECT rect;
+        GetClientRect(impl_->hwnd_, &rect);
+        POINT ul;
+        ul.x = rect.left;
+        ul.y = rect.top;
+        POINT lr;
+        lr.x = rect.right;
+        lr.y = rect.bottom;
+        MapWindowPoints(impl_->hwnd_, nullptr, &ul, 1);
+        MapWindowPoints(impl_->hwnd_, nullptr, &lr, 1);
+        rect.left = ul.x;
+        rect.top = ul.y;
+        rect.right = lr.x;
+        rect.bottom = lr.y;
+        ClipCursor(&rect);
+    }
+
+    void Window::lockMouse()
+    {
+        if (!impl_->hwnd_ || GetFocus() != impl_->hwnd_ || IsIconic(impl_->hwnd_))
+        {
+            return;
+        }
+
+        clipMouseToWindow();
+        if (!impl_->cursorLocked_)
+        {
+            ShowCursor(FALSE);
+            impl_->cursorLocked_ = true;
+        }
+
+        // refresh the center for next mouse movement.
+        RECT rect;
+        GetClientRect(impl_->hwnd_, &rect);
+        impl_->mouseX_ = (rect.left + rect.right) / 2;
+        impl_->mouseY_ = (rect.top + rect.bottom) / 2;
+        impl_->mouseCenter_ = {impl_->mouseX_, impl_->mouseY_};
+        ClientToScreen(impl_->hwnd_, &impl_->mouseCenter_);
+        impl_->mouseDeltaX_ = 0;
+        impl_->mouseDeltaY_ = 0;
+        impl_->hasMousePosition_ = false;
+        SetCursorPos(impl_->mouseCenter_.x, impl_->mouseCenter_.y);
+    }
+
+    void Window::unlockMouse()
+    {
+        ClipCursor(nullptr);
+        // balance cursor visibility only when leaving the locked state
+        if (impl_->cursorLocked_)
+        {
+            ShowCursor(TRUE);
+        }
+        impl_->cursorLocked_ = false;
+        impl_->mouseDeltaX_ = 0;
+        impl_->mouseDeltaY_ = 0;
+        impl_->hasMousePosition_ = false;
+    }
+
     void Window::startUp()
     {
         impl_ = std::make_unique<WindowImpl>();
@@ -92,6 +192,8 @@ namespace Alder
 
     void Window::shutDown()
     {
+        unlockMouse();
+
         // the close button may have already destroyed the native window.
         if (impl_->hwnd_)
         {
@@ -147,17 +249,46 @@ namespace Alder
             NULL,
             impl_->hInstance_,
             NULL);
+
+        if (impl_->hwnd_)
+        {
+            SetFocus(impl_->hwnd_);
+            lockMouse();
+        }
     }
 
     void Window::updateMouse(int x, int y)
     {
-        // use the first reported position as the baseline
-        if (impl_->hasMousePosition_)
+        if (!impl_->hwnd_ || GetFocus() != impl_->hwnd_ || IsIconic(impl_->hwnd_))
         {
-            impl_->mouseDeltaX_ += x - impl_->mouseX_;
-            impl_->mouseDeltaY_ += y - impl_->mouseY_;
+            return;
         }
 
+        if (impl_->cursorLocked_)
+        {
+            // sample the live cursor so queued warp messages cannot introduce reverse deltas
+            POINT position;
+            if (!GetCursorPos(&position))
+            {
+                return;
+            }
+
+            int deltaX = position.x - impl_->mouseCenter_.x;
+            int deltaY = position.y - impl_->mouseCenter_.y;
+            impl_->mouseDeltaX_ += deltaX;
+            impl_->mouseDeltaY_ += deltaY;
+            if (deltaX != 0 || deltaY != 0)
+            {
+                SetCursorPos(impl_->mouseCenter_.x, impl_->mouseCenter_.y);
+            }
+
+            ScreenToClient(impl_->hwnd_, &position);
+            impl_->mouseX_ = position.x;
+            impl_->mouseY_ = position.y;
+            return;
+        }
+
+        // use the first reported position as the baseline
         impl_->mouseX_ = x;
         impl_->mouseY_ = y;
         impl_->hasMousePosition_ = true;
