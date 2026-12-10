@@ -9,8 +9,8 @@ namespace Alder
 {
     void Camera::update(float dt)
     {
-        constexpr float sensitivity = 0.003f;
-        constexpr float moveSpeed = 2.5f; // units per second
+        constexpr float sensitivity = 0.002f;
+        constexpr float moveSpeed = 2.5f;
 
         // client-space y increases downward.
         rotate(g_window.mouseDeltaX() * sensitivity, -g_window.mouseDeltaY() * sensitivity);
@@ -27,11 +27,6 @@ namespace Alder
         }
     }
 
-    void Camera::setPosition(const Vec3 &position)
-    {
-        position_ = position;
-    }
-
     void Camera::lookAt(const Vec3 &target)
     {
         const Vec3 direction = target - position_;
@@ -42,6 +37,22 @@ namespace Alder
         setOrientation(yawAngle, pitchAngle);
     }
 
+    void Camera::setPosition(const Vec3 &position)
+    {
+        position_ = position;
+    }
+
+    void Camera::setPose(const Vec3 &position, const Vec3 &forward, const Vec3 &up)
+    {
+        position_ = position;
+        forward_ = forward.normalize();
+        up_ = up;
+
+        // sync free-camera angles without resetting the local up direction.
+        yaw_ = std::atan2(forward_.x, forward_.z);
+        pitch_ = std::atan2(forward_.y, std::hypot(forward_.x, forward_.z));
+    }
+
     void Camera::setOrientation(float yaw, float pitch)
     {
         // keep the view direction away from the world up axis.
@@ -49,6 +60,16 @@ namespace Alder
 
         yaw_ = yaw;
         pitch_ = std::clamp(pitch, -pitchLimit, pitchLimit);
+
+        const float yComponent = std::sin(pitch_); // vertical component of the identity direction vector.
+        const float horizontal = std::cos(pitch_); // horizontal component of the identity direction vector.
+
+        // θ grows from +z axis toward +x axis in the horizontal plane.
+        const float xComponent = horizontal * std::sin(yaw_);
+        const float zComponent = horizontal * std::cos(yaw_);
+
+        forward_ = Vec3(xComponent, yComponent, zComponent);
+        up_ = kWorldUp;
     }
 
     void Camera::rotate(float yawDelta, float pitchDelta)
@@ -61,30 +82,18 @@ namespace Alder
         projection_ = Matrix::createProjectiveMatrix(fovY, aspect, nearPlane, farPlane);
     }
 
-    Vec3 Camera::forwardDirection() const
-    {
-        const float yComponent = std::sin(pitch_); // vertical component of the identity direction vector.
-        const float horizontal = std::cos(pitch_); // horizontal component of the identity direction vector.
-
-        // θ grows from +z axis toward +x axis in the horizontal plane.
-        const float xComponent = horizontal * std::sin(yaw_);
-        const float zComponent = horizontal * std::cos(yaw_);
-
-        return Vec3(xComponent, yComponent, zComponent);
-    }
-
     void Camera::move(float right, float up, float forward)
     {
-        const Vec3 direction = forwardDirection();
         // use the same axes as lookAt for camera-space movement.
-        const Vec3 cameraRight = Cross(kWorldUp, direction).normalize();
-        const Vec3 cameraUp = Cross(direction, cameraRight);
-        position_ += cameraRight * right + cameraUp * up + direction * forward;
+        const Vec3 cameraRight = Cross(up_, forward_).normalize();
+        const Vec3 cameraUp = Cross(forward_, cameraRight);
+        position_ += cameraRight * right + cameraUp * up + forward_ * forward;
     }
 
     Matrix Camera::viewMatrix() const
     {
-        return Matrix::lookAt(Vec4(position_), Vec4(position_ + forwardDirection()), Vec4(kWorldUp, 0.0f));
+        // build the view from the stored local forward and up directions.
+        return Matrix::lookAt(Vec4(position_), Vec4(position_ + forward_), Vec4(up_, 0.0f));
     }
 
     Matrix Camera::viewProjMatrix() const

@@ -11,6 +11,7 @@ namespace Alder
 
         void setPosition(const Vec3 &position);
         const Vec3 &position() const { return position_; }
+        void setPose(const Vec3 &position, const Vec3 &forward, const Vec3 &up);
         void lookAt(const Vec3 &target);
 
         // yaw, pitch, and vertical fov are in radians.
@@ -24,9 +25,9 @@ namespace Alder
         Matrix viewProjMatrix() const;
 
     private:
-        Vec3 forwardDirection() const;
-
         Vec3 position_;
+        Vec3 forward_ = kWorldForward;
+        Vec3 up_ = kWorldUp;
         float yaw_ = 0.0f;
         float pitch_ = 0.0f;
         Matrix projection_;
