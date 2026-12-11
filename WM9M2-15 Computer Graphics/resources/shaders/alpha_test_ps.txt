@@ -1,0 +1,41 @@
+cbuffer Lighting : register(b0)
+{
+    float4 tint;
+    float3 lightDir;
+    float specularStrength;
+    float3 lightColor;
+    float specularPower;
+    float3 ambient;
+    float3 cameraPos;
+};
+
+Texture2D tex : register(t0);
+SamplerState samplerLinear : register(s0);
+
+struct PS_INPUT
+{
+    float4 Pos : SV_POSITION;
+    float3 WorldPos : TEXCOORD1;
+    float3 Normal : NORMAL;
+    float2 UV : TEXCOORD0;
+};
+
+float4 PS(PS_INPUT input, bool frontFace : SV_IsFrontFace) : SV_Target0
+{
+    const float PI = 3.142f;
+    const float4 albedo = tex.Sample(samplerLinear, input.UV);
+
+    if (albedo.a < 0.5f) discard;
+
+    // face the normal out on either side of each quad.
+    const float3 N = normalize(frontFace ? input.Normal : -input.Normal);
+    const float ndotl = max(dot(N, lightDir), 0.0f);
+    const float3 diffuse = (albedo.rgb * tint.rgb / PI) * (lightColor * ndotl + ambient);
+
+    // add the Blinn-Phong highlight.
+    const float3 V = normalize(cameraPos - input.WorldPos);
+    const float3 H = normalize(lightDir + V);
+    const float specular = specularStrength * pow(max(dot(N, H), 0.0f), specularPower) * ndotl;
+
+    return float4(diffuse + lightColor * specular, 1.0f);
+}

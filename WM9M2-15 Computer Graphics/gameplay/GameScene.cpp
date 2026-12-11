@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <numbers>
 #include <utility>
 #include <variant>
@@ -18,18 +17,20 @@
 namespace
 {
     using LevelObjectType = LevelLoader::LevelObjectType;
-    using ObjectMesh = std::variant<Alder::Plane, Alder::Cube, Alder::Sphere, Alder::StaticMesh>;
+    using SceneMesh = std::variant<Alder::Plane, Alder::Cube, Alder::Sphere, Alder::StaticMesh>;
 
     struct SceneObject
     {
         Matrix world;
-        ObjectMesh mesh;
-        const Alder::Texture *albedo = nullptr;
+        SceneMesh mesh;
+        const Alder::Texture *tex = nullptr;
+        bool alphaTest = false;
     };
 
     const Vec4 whiteTint(1, 1, 1, 1);
 
-    bool initMesh(const LevelLoader::LevelObjectDesc &desc, SceneObject &object);
+    bool initMesh(const LevelLoader::LevelObjectDesc &desc, SceneObject &obj);
+    void drawMesh(const SceneMesh &mesh, const Alder::Texture *tex, Alder::Shader &ps);
 
 }
 
@@ -52,8 +53,7 @@ public:
         if (!initObjects(level.objects))
             return false;
 
-        if (!initPipeline())
-            return false;
+        initPipeline();
 
         const CelestialBody *home = findBody(level.homeBody);
         if (!home)
@@ -94,16 +94,16 @@ public:
             body.mesh.draw();
         }
 
+        // draw non-emissive bodies.
         // non-emissive bodies and opaque scenery use the same material shader.
         Alder::g_pso_manager.bind("OpaqueLit");
 
-        // draw non-emissive bodies.
         for (const auto &body : bodies_)
         {
             if (body.emissive)
                 continue;
 
-            applyLit(Matrix::translation(body.position), body.colour);
+            applyLit(*lit_ps_shader_, Matrix::translation(body.position), body.colour);
 
             lit_ps_shader_->updateTexturePS("tex", body.albedo->heapOffset());
 
@@ -112,20 +112,25 @@ public:
         }
 
         // draw opaque scenery objects.
-        for (const auto &object : objects_)
+        for (const auto &obj : objects_)
         {
-            applyLit(object.world, whiteTint);
+            if (obj.alphaTest)
+                continue;
 
-            if (const auto *mesh = std::get_if<Alder::StaticMesh>(&object.mesh))
-                // .gem models
-                mesh->draw(*lit_ps_shader_);
-            else
-            {
-                // procedural meshes
-                lit_ps_shader_->updateTexturePS("tex", object.albedo->heapOffset());
-                std::visit([](const auto &mesh)
-                           { mesh.draw(); }, object.mesh);
-            }
+            applyLit(*lit_ps_shader_, obj.world, whiteTint);
+            drawMesh(obj.mesh, obj.tex, *lit_ps_shader_);
+        }
+
+        // draw cutout foliage against the depth written by the opaque objects.
+        Alder::g_pso_manager.bind("AlphaTest");
+
+        for (const auto &obj : objects_)
+        {
+            if (!obj.alphaTest)
+                continue;
+
+            applyLit(*alpha_test_ps_, obj.world, whiteTint);
+            drawMesh(obj.mesh, obj.tex, *alpha_test_ps_);
         }
     }
 
@@ -171,41 +176,48 @@ private:
 
         for (const auto &desc : descs)
         {
-            auto &object = objects_.emplace_back();
+            auto &obj = objects_.emplace_back();
             if (desc.bodyName.empty())
             {
-                object.world = desc.worldMatrix();
+                obj.world = desc.worldMatrix();
             }
             else
             {
                 const CelestialBody *body = findBody(desc.bodyName);
                 if (!body)
                     return false;
-                object.world = desc.surfaceWorldMatrix(*body);
+                obj.world = desc.surfaceWorldMatrix(*body);
             }
 
-            if (!initMesh(desc, object))
+            if (desc.type == LevelObjectType::Grass)
+            {
+                obj.alphaTest = true;
+                // stand the plane upright with v = 1 at the surface before applying the object transform.
+                const Matrix upright = Matrix::translation(Vec3(0, 0.5f, 0)) *
+                                       Matrix::rotationX(std::numbers::pi_v<float> * 0.5f);
+                obj.world = obj.world * upright;
+            }
+
+            if (!initMesh(desc, obj))
                 return false;
         }
         return true;
     }
 
-    bool initPipeline()
+    void initPipeline()
     {
-        // share the textured vertex shader and static vertex layout across both passes.
         lit_vs_shader_ = Alder::g_shader_manager.load(Alder::ShaderType::Vertex, "lit_textured_vs.txt", "resources/shaders/");
         lit_ps_shader_ = Alder::g_shader_manager.load(Alder::ShaderType::Pixel, "lit_textured_ps.txt", "resources/shaders/");
 
         emissive_ps_shader_ = Alder::g_shader_manager.load(Alder::ShaderType::Pixel, "emissive_ps.txt", "resources/shaders/");
 
-        if (!lit_vs_shader_ || !emissive_ps_shader_ || !lit_ps_shader_)
-            return false;
+        alpha_test_ps_ = Alder::g_shader_manager.load(Alder::ShaderType::Pixel, "alpha_test_ps.txt", "resources/shaders/");
 
         const auto layout = Alder::VertexLayoutCache::getStaticLayout();
         Alder::g_pso_manager.createPSO("CelestialEmissive", lit_vs_shader_->bytecode(), emissive_ps_shader_->bytecode(), layout);
         Alder::g_pso_manager.createPSO("OpaqueLit", lit_vs_shader_->bytecode(), lit_ps_shader_->bytecode(), layout);
+        Alder::g_pso_manager.createPSO("AlphaTest", lit_vs_shader_->bytecode(), alpha_test_ps_->bytecode(), layout);
         Alder::g_pipeline.setClearColor(0.01f, 0.01f, 0.02f, 1.0f);
-        return true;
     }
 
     void initPlayerAndCamera(const CelestialBody &home, int width, int height)
@@ -226,7 +238,7 @@ private:
         lit_vs_shader_->apply(CB_VS_SLOT_INDEX);
     }
 
-    void applyLit(const Matrix &world, const Vec4 &tint) const
+    void applyLit(Alder::Shader &ps, const Matrix &world, const Vec4 &tint) const
     {
         applyTransform(world);
 
@@ -237,14 +249,14 @@ private:
         const float specularStrength = 0.12f;
         const float specularPower = 32.0f;
 
-        lit_ps_shader_->updateConstant("tint", tint.v);
-        lit_ps_shader_->updateConstant("lightDir", lightDir.v);
-        lit_ps_shader_->updateConstant("lightColor", lightColor.v);
-        lit_ps_shader_->updateConstant("ambient", ambient.v);
-        lit_ps_shader_->updateConstant("cameraPos", player_.eyePosition().v);
-        lit_ps_shader_->updateConstant("specularStrength", &specularStrength);
-        lit_ps_shader_->updateConstant("specularPower", &specularPower);
-        lit_ps_shader_->apply(CB_PS_SLOT_INDEX);
+        ps.updateConstant("tint", tint.v);
+        ps.updateConstant("lightDir", lightDir.v);
+        ps.updateConstant("lightColor", lightColor.v);
+        ps.updateConstant("ambient", ambient.v);
+        ps.updateConstant("cameraPos", player_.eyePosition().v);
+        ps.updateConstant("specularStrength", &specularStrength);
+        ps.updateConstant("specularPower", &specularPower);
+        ps.apply(CB_PS_SLOT_INDEX);
     }
 
     std::vector<CelestialBody> bodies_;
@@ -254,6 +266,7 @@ private:
     Alder::Shader *emissive_ps_shader_ = nullptr;
     Alder::Shader *lit_vs_shader_ = nullptr;
     Alder::Shader *lit_ps_shader_ = nullptr;
+    Alder::Shader *alpha_test_ps_ = nullptr;
     Alder::Camera camera_;
     Matrix viewProj_;
 };
@@ -277,24 +290,42 @@ void GameScene::draw() const { impl_->draw(); }
 // helper functions.
 namespace
 {
-    bool initMesh(const LevelLoader::LevelObjectDesc &desc, SceneObject &object)
+    bool initMesh(const LevelLoader::LevelObjectDesc &desc, SceneObject &obj)
     {
         switch (desc.type)
         {
         case LevelObjectType::Plane:
-            object.mesh.emplace<Alder::Plane>().init(1, 1);
+        case LevelObjectType::Grass:
+            obj.mesh.emplace<Alder::Plane>().init(1, 1);
             break;
         case LevelObjectType::Cube:
-            object.mesh.emplace<Alder::Cube>().init(1, 1, 1);
+            obj.mesh.emplace<Alder::Cube>().init(1, 1, 1);
             break;
         case LevelObjectType::Sphere:
-            object.mesh.emplace<Alder::Sphere>().init(1, 32, 48);
+            obj.mesh.emplace<Alder::Sphere>().init(1, 32, 48);
             break;
         case LevelObjectType::StaticMesh:
-            return object.mesh.emplace<Alder::StaticMesh>().load(desc.modelPath, desc.texturePath);
+            return obj.mesh.emplace<Alder::StaticMesh>().load(desc.modelPath, desc.texturePath);
         }
 
-        object.albedo = Alder::g_texture_manager.load(desc.texturePath);
-        return object.albedo != nullptr;
+        obj.tex = Alder::g_texture_manager.load(desc.texturePath);
+        return obj.tex != nullptr;
+    }
+
+    void drawMesh(const SceneMesh &mesh, const Alder::Texture *tex, Alder::Shader &ps)
+    {
+        if (const auto *staticMesh = std::get_if<Alder::StaticMesh>(&mesh))
+        {
+            staticMesh->draw(ps);
+            return;
+        }
+
+        ps.updateTexturePS("tex", tex->heapOffset());
+        if (const auto *plane = std::get_if<Alder::Plane>(&mesh))
+            plane->draw();
+        else if (const auto *cube = std::get_if<Alder::Cube>(&mesh))
+            cube->draw();
+        else if (const auto *sphere = std::get_if<Alder::Sphere>(&mesh))
+            sphere->draw();
     }
 }

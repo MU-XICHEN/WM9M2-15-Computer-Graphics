@@ -31,7 +31,8 @@ struct LevelLoader
         Plane,
         Cube,
         Sphere,
-        StaticMesh
+        StaticMesh,
+        Grass
     };
 
     struct LevelBodyDesc

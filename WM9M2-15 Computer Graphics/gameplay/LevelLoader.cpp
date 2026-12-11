@@ -117,6 +117,8 @@ namespace
             return LevelObjectType::Sphere;
         if (key == "static_mesh")
             return LevelObjectType::StaticMesh;
+        if (key == "grass")
+            return LevelObjectType::Grass;
 
         return LevelObjectType::Plane;
     }
