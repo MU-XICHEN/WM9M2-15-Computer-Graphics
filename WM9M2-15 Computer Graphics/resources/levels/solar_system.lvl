@@ -1,0 +1,10 @@
+home Earth
+
+body Sun radius 120 position 0 0 0 color 1 0.55 0.08 emissive
+body Earth radius 45 position 900 0 0 color 0.24 0.78 0.68 texture resources/textures/moon_albedo.png
+body Moon radius 15 position 744 0 208 color 0.8 0.8 0.85 texture resources/textures/moon_albedo.png
+
+static_mesh body Earth dir -0.30 1 0.12 yaw -1.57 scale 0.01 0.01 0.01 model resources/models/acacia_003.gem texture resources/models/Textures/Textures1_alb.png
+static_mesh body Earth dir -0.19 1 -0.09 yaw -1.57 scale 8 8 8 model resources/models/Bunny.gem texture resources/models/Textures/One_alb.png
+cube body Earth dir -0.14 1 0.03 height 0.7 yaw -1.57 scale 1.4 1.4 1.4 texture resources/textures/moon_albedo.png
+sphere body Earth dir -0.23 1 -0.16 height 0.65 scale 0.65 0.65 0.65 texture resources/textures/moon_albedo.png
