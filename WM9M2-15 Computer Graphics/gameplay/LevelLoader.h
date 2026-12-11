@@ -22,7 +22,6 @@ struct LevelLoader
      * @param objects A vector to store the loaded level objects.
      * @return True if the level was successfully loaded, false otherwise.
      *
-     * per line as: type position x y z rotation x y z scale x y z [model <.gem path>] [texture <albedo path>]
      */
     static bool load(const std::string &filename, std::vector<LevelObjectDesc> &objects);
 

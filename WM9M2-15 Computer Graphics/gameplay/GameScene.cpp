@@ -49,7 +49,7 @@ public:
                 if (!body)
                     return false;
             }
-            if (!renderer_.addObject(desc, body, *home, camera_.position()))
+            if (!renderer_.addObject(desc, body))
                 return false;
         }
 

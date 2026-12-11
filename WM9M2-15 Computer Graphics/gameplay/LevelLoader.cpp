@@ -1,4 +1,8 @@
+#include <cmath>
 #include <fstream>
+#include <numbers>
+#include <optional>
+#include <random>
 #include <sstream>
 #include <utility>
 
@@ -14,7 +18,7 @@ namespace
 
     void stripComment(std::string &line);
     void parseBody(std::istream &fields, LevelBodyDesc &body);
-    void parseObject(std::istream &fields, const std::string &type, LevelObjectDesc &object);
+    void parseObject(std::istream &fields, const std::string &type, std::vector<LevelObjectDesc> &objects);
 }
 
 // LevelLoader implementation.
@@ -53,7 +57,7 @@ bool LevelLoader::load(const std::string &filename, LevelDesc &level)
         else if (key == "body")
             parseBody(fields, level.bodies.emplace_back());
         else
-            parseObject(fields, key, level.objects.emplace_back());
+            parseObject(fields, key, level.objects);
     }
 
     return true;
@@ -125,7 +129,6 @@ namespace
     void parseSurfacePlacement(std::istream &fields, LevelObjectDesc &object)
     {
         std::string key;
-        fields >> object.bodyName >> key;
         readVec3(fields, object.surfaceDir);
 
         // scale ends surface placement and leaves model and texture to the object parser.
@@ -144,35 +147,85 @@ namespace
         }
     }
 
-    void parsePlacement(std::istream &fields, LevelObjectDesc &object)
+    void parseAsset(std::istream &fields, const std::string &key, LevelObjectDesc &object)
     {
-        std::string key;
-        fields >> key;
-
-        if (key == "body")
-        {
-            parseSurfacePlacement(fields, object);
-            return;
-        }
-
-        // world-space fields appear in position, rotation, scale order.
-        readVec3(fields, object.position);
-        readVec3(fields >> key, object.rotation);
-        readVec3(fields >> key, object.scale);
+        if (key == "model")
+            fields >> object.modelPath;
+        else if (key == "texture")
+            fields >> object.texturePath;
     }
 
-    void parseObject(std::istream &fields, const std::string &type, LevelObjectDesc &object)
+    void parseScatter(std::istream &fields, LevelObjectDesc &object, std::vector<LevelObjectDesc> &objects)
     {
-        object.type = parseType(type);
-        parsePlacement(fields, object);
+        int count = 0;
+        std::optional<unsigned int> seed;
+        float minScale = 1.0f;
+        float maxScale = 1.0f;
+        fields >> count;
 
         std::string key;
         while (fields >> key)
         {
-            if (key == "model")
-                fields >> object.modelPath;
-            else if (key == "texture")
-                fields >> object.texturePath;
+            if (key == "seed")
+                fields >> seed.emplace();
+            else if (key == "height")
+                fields >> object.height;
+            else if (key == "scale")
+            {
+                fields >> minScale;
+                maxScale = minScale;
+            }
+            else if (key == "scale_range")
+                fields >> minScale >> maxScale;
+            else
+                parseAsset(fields, key, object);
         }
+
+        std::mt19937 rng(seed ? *seed : std::random_device{}());
+        std::uniform_real_distribution<float> upDist(-1.0f, 1.0f);
+        std::uniform_real_distribution<float> angleDist(0.0f, 2.0f * std::numbers::pi_v<float>);
+        std::uniform_real_distribution<float> scaleDist(minScale, maxScale);
+
+        for (int i = 0; i < count; ++i)
+        {
+            const float up = upDist(rng);
+            const float theta = angleDist(rng);
+            const float r = std::sqrt(1.0f - up * up);
+            object.surfaceDir = {r * std::cos(theta), up, r * std::sin(theta)};
+            object.yaw = angleDist(rng);
+            const float scale = scaleDist(rng);
+            object.scale = {scale, scale, scale};
+            objects.push_back(object);
+        }
+    }
+
+    void parseObject(std::istream &fields, const std::string &type, std::vector<LevelObjectDesc> &objects)
+    {
+        LevelObjectDesc object;
+        object.type = parseType(type);
+
+        std::string key;
+        fields >> key;
+        if (key == "body")
+        {
+            fields >> object.bodyName >> key;
+            if (key == "count")
+            {
+                parseScatter(fields, object, objects);
+                return;
+            }
+            parseSurfacePlacement(fields, object);
+        }
+        else
+        {
+            readVec3(fields, object.position);
+            readVec3(fields >> key, object.rotation);
+            readVec3(fields >> key, object.scale);
+        }
+
+        while (fields >> key)
+            parseAsset(fields, key, object);
+
+        objects.push_back(std::move(object));
     }
 }

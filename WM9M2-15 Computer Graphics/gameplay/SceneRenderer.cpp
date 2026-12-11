@@ -108,8 +108,7 @@ bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelB
     return true;
 }
 
-bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body,
-                              const CelestialBody &home, const Vec3 &spawnEye)
+bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body)
 {
     using Type = LevelLoader::LevelObjectType;
     RenderItem item{&opaque_};
@@ -119,37 +118,43 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const Ce
     switch (desc.type)
     {
     case Type::Grass:
+    {
         item.material = &grass_;
         item.phase = nextGrassPhase_++;
-    case Type::Plane:
-    {
-        Alder::Plane plane;
-        plane.init(1, 1);
-        loaded = addTexturedMesh(item.mesh, plane.mesh(), desc.texturePath);
-        break;
-    }
-    case Type::Cube:
-    {
-        Alder::Cube cube;
-        cube.init(1, 1, 1);
-        loaded = addTexturedMesh(item.mesh, cube.mesh(), desc.texturePath);
-        break;
-    }
-    case Type::Sphere:
-    {
-        Alder::Sphere sphere;
-        sphere.init(1, 32, 48);
-        loaded = addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath);
+        if (!planeMesh_.vertexBuffer)
+        {
+            Alder::Plane plane;
+            plane.init(1, 1);
+            planeMesh_ = plane.mesh();
+        }
+        loaded = addTexturedMesh(item.mesh, planeMesh_, desc.texturePath);
         break;
     }
     case Type::StaticMesh:
-        loaded = item.mesh.load(desc.modelPath, desc.texturePath);
+    {
+        // copies share the uploaded buffers, while texture overrides keep their own entries.
+        const auto key = std::make_pair(desc.modelPath, desc.texturePath);
+        const auto cached = staticMeshes_.find(key);
+        if (cached != staticMeshes_.end())
+        {
+            item.mesh = cached->second;
+            loaded = true;
+        }
+        else
+        {
+            // cache
+            loaded = item.mesh.load(desc.modelPath, desc.texturePath);
+            if (loaded)
+                staticMeshes_.emplace(key, item.mesh);
+        }
         break;
+    }
     }
 
     if (!loaded)
         return false;
 
+    // all surface objects use yaw around their local radial up.
     item.world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
     items_.push_back(std::move(item));
     return true;

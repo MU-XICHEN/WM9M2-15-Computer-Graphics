@@ -1,6 +1,8 @@
 #pragma once
 
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "LevelLoader.h"
@@ -58,10 +60,7 @@ public:
     bool addBody(const CelestialBody &body,
                  const LevelLoader::LevelBodyDesc &desc);
 
-    bool addObject(const LevelLoader::LevelObjectDesc &desc,
-                   const CelestialBody *body,
-                   const CelestialBody &home,
-                   const Vec3 &spawnEye);
+    bool addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body);
     bool init();
     void draw(const FrameParams &frame) const;
 
@@ -70,5 +69,7 @@ private:
     Material opaque_;
     Material grass_;
     std::vector<RenderItem> items_;
+    Alder::Mesh planeMesh_;
+    std::map<std::pair<std::string, std::string>, Alder::StaticMesh> staticMeshes_;
     float nextGrassPhase_ = 0.0f;
 };
