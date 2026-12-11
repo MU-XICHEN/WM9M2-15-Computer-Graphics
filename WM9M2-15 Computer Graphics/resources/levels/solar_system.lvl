@@ -1,6 +1,6 @@
 home Earth
 
-body Sun radius 120 position 0 0 0 color 1 0.55 0.08 emissive
+body Sun radius 180 position 0 0 0 color 1 1 1 texture resources/textures/sun_albedo.jpg emissive
 body Earth radius 45 position 900 0 0 color 0.24 0.78 0.68 texture resources/textures/moon_albedo.png
 body Moon radius 15 position 744 0 208 color 0.8 0.8 0.85 texture resources/textures/moon_albedo.png
 

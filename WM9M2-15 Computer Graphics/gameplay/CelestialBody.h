@@ -12,4 +12,5 @@ struct CelestialBody
     Vec4 colour;
     bool emissive = false;
     Alder::Sphere mesh;
+    const Alder::Texture *albedo = nullptr;
 };

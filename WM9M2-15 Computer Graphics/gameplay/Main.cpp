@@ -38,7 +38,7 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 
     startUpInstances();
 
-    Alder::g_window.create(1024, 768, "Rhythm Game");
+    Alder::g_window.create(1024, 768, "Solar System");
 
     Alder::g_pipeline.init(Alder::g_window.hwnd(), Alder::g_window.width(), Alder::g_window.height());
 
