@@ -71,7 +71,7 @@ namespace
             const float dt = timer.dt();
 
             // update scene
-            scene.update(dt);
+            scene.update(dt, timer.totalTime());
             Alder::g_pipeline.beginFrame();
 
             // draw

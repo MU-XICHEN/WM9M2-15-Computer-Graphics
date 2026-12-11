@@ -1,0 +1,186 @@
+#include <algorithm>
+#include <utility>
+
+#include "SceneRenderer.h"
+#include "CelestialBody.h"
+#include "model/ProceduralGeometry.h"
+#include "pipeline/Pipeline.h"
+#include "pipeline/PSOManager.h"
+#include "pipeline/ShaderManager.h"
+#include "texture/TextureManager.h"
+
+namespace
+{
+    bool addTexturedMesh(Alder::StaticMesh &model, const Alder::Mesh &mesh, const std::string &path)
+    {
+        const Alder::Texture *albedo = Alder::g_texture_manager.load(path);
+        if (!albedo)
+            return false;
+
+        model.addSubmesh(mesh, albedo);
+        return true;
+    }
+
+    void setEmissive(const RenderItem &item, const Matrix &, const FrameParams &)
+    {
+        item.material->ps->updateConstant("colour", item.tint.v);
+    }
+
+    void setLighting(const RenderItem &item, const Matrix &world, const FrameParams &frame)
+    {
+        // approximate sunlight with a constant direction across each mesh.
+        const Vec3 lightDir = (frame.sunPos - world.mulPoint(Vec3())).normalize();
+        const Vec3 lightColor(3.0f, 2.85f, 2.7f);
+        const Vec3 ambient(0.45f, 0.45f, 0.45f);
+        const float specularStrength = 0.12f;
+        const float specularPower = 32.0f;
+
+        auto &ps = *item.material->ps;
+        ps.updateConstant("tint", item.tint.v);
+        ps.updateConstant("lightDir", lightDir.v);
+        ps.updateConstant("lightColor", lightColor.v);
+        ps.updateConstant("ambient", ambient.v);
+        ps.updateConstant("cameraPos", frame.eye.v);
+        ps.updateConstant("specularStrength", &specularStrength);
+        ps.updateConstant("specularPower", &specularPower);
+    }
+
+    void setGrassWind(const RenderItem &item, const Matrix &world, const FrameParams &frame)
+    {
+        const float swayAmp = 0.18f;
+        const float swaySpeed = 2.0f;
+        const Vec2 windDir(0.8f, 0.6f);
+
+        auto &vs = *item.material->vs;
+        vs.updateConstant("time", &frame.time);
+        vs.updateConstant("swayAmp", &swayAmp);
+        vs.updateConstant("swaySpeed", &swaySpeed);
+        vs.updateConstant("swayPhase", &item.phase);
+        vs.updateConstant("windDir", windDir.v);
+        setLighting(item, world, frame);
+    }
+}
+
+bool Material::init()
+{
+    if (vs && ps)
+        return true;
+
+    vs = Alder::g_shader_manager.load(Alder::ShaderType::Vertex, vsFile, "resources/shaders/");
+    ps = Alder::g_shader_manager.load(Alder::ShaderType::Pixel, psFile, "resources/shaders/");
+    if (!vs || !ps)
+        return false;
+
+    Alder::g_pso_manager.createPSO(psoName, vs->bytecode(), ps->bytecode(), layout);
+    return true;
+}
+
+void Material::apply(const RenderItem &item, const FrameParams &frame) const
+{
+    const Matrix world = item.body ? Matrix::translation(item.body->position) : item.world;
+    vs->updateConstant("world", &world);
+    vs->updateConstant("viewProj", &frame.viewProj);
+    setParams(item, world, frame);
+
+    // apply advances each shader's constant buffer ring for the next item.
+    vs->apply(CB_VS_SLOT_INDEX);
+    ps->apply(CB_PS_SLOT_INDEX);
+}
+
+SceneRenderer::SceneRenderer()
+    : emissive_{RenderStage::Emissive, "CelestialEmissive", "lit_textured_vs.txt", "emissive_ps.txt", setEmissive},
+      opaque_{RenderStage::Opaque, "OpaqueLit", "lit_textured_vs.txt", "lit_textured_ps.txt", setLighting},
+      grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt", setGrassWind}
+{
+}
+
+bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelBodyDesc &desc)
+{
+    RenderItem item{body.emissive ? &emissive_ : &opaque_};
+    item.body = &body;
+    item.tint = Vec4(desc.colour, 1);
+
+    Alder::Sphere sphere;
+    if (!sphere.init(body.radius, 64, 96) || !addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath))
+        return false;
+
+    items_.push_back(std::move(item));
+    return true;
+}
+
+bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body,
+                              const CelestialBody &home, const Vec3 &spawnEye)
+{
+    using Type = LevelLoader::LevelObjectType;
+    RenderItem item{&opaque_};
+    bool loaded = false;
+
+    // select geometry and material once, while reading the level.
+    switch (desc.type)
+    {
+    case Type::Grass:
+        item.material = &grass_;
+        item.phase = nextGrassPhase_++;
+    case Type::Plane:
+    {
+        Alder::Plane plane;
+        plane.init(1, 1);
+        loaded = addTexturedMesh(item.mesh, plane.mesh(), desc.texturePath);
+        break;
+    }
+    case Type::Cube:
+    {
+        Alder::Cube cube;
+        cube.init(1, 1, 1);
+        loaded = addTexturedMesh(item.mesh, cube.mesh(), desc.texturePath);
+        break;
+    }
+    case Type::Sphere:
+    {
+        Alder::Sphere sphere;
+        sphere.init(1, 32, 48);
+        loaded = addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath);
+        break;
+    }
+    case Type::StaticMesh:
+        loaded = item.mesh.load(desc.modelPath, desc.texturePath);
+        break;
+    }
+
+    if (!loaded)
+        return false;
+
+    item.world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
+    items_.push_back(std::move(item));
+    return true;
+}
+
+bool SceneRenderer::init()
+{
+    // draw cutout foliage against the depth written by the opaque objects.
+    std::stable_sort(items_.begin(), items_.end(), [](const RenderItem &a, const RenderItem &b)
+                     { return a.material->stage < b.material->stage; });
+
+    for (const auto &item : items_)
+    {
+        if (!item.material->init())
+            return false;
+    }
+    return true;
+}
+
+void SceneRenderer::draw(const FrameParams &frame) const
+{
+    Alder::g_pipeline.beginRenderPass();
+    const Material *bound = nullptr;
+    for (const auto &item : items_)
+    {
+        if (item.material != bound)
+        {
+            bound = item.material;
+            Alder::g_pso_manager.bind(bound->psoName);
+        }
+        bound->apply(item, frame);
+        item.mesh.draw(*bound->ps);
+    }
+}

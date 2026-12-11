@@ -71,7 +71,6 @@ Matrix LevelLoader::LevelObjectDesc::surfaceWorldMatrix(const CelestialBody &bod
     const Vec3 up = surfaceDir.normalize();
     const Vec3 pos = body.position + up * (body.radius + height);
 
-    // use the player's tangent frame handedness and yaw around its local y axis.
     const Vec3 right = Cross(up, kWorldForward).normalize();
     const Vec3 forward = Cross(right, up);
     return Matrix::fromBasis(right, up, forward, pos) * Matrix::rotationY(yaw) * Matrix::scaling(scale);

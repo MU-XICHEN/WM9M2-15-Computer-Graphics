@@ -48,7 +48,8 @@ struct LevelLoader
     struct LevelObjectDesc
     {
         Matrix worldMatrix() const;
-        Matrix surfaceWorldMatrix(const CelestialBody &body) const;
+
+        Matrix surfaceWorldMatrix(const CelestialBody &bodyr) const;
 
         LevelObjectType type = LevelObjectType::Plane;
         Vec3 position;

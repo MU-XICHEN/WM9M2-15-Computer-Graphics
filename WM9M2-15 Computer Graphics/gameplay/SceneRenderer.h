@@ -1,0 +1,74 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "LevelLoader.h"
+#include "model/Mesh.h"
+
+struct FrameParams
+{
+    Matrix viewProj;
+    Vec3 sunPos;
+    Vec3 eye;
+    float time;
+};
+
+enum class RenderStage
+{
+    Emissive,
+    Opaque,
+    AlphaTest
+};
+
+struct RenderItem;
+
+struct Material
+{
+    RenderStage stage;
+    std::string psoName;
+    const char *vsFile;
+    const char *psFile;
+    void (*setParams)(const RenderItem &, const Matrix &, const FrameParams &);
+    D3D12_INPUT_LAYOUT_DESC layout = Alder::VertexLayoutCache::getStaticLayout();
+
+    Alder::Shader *vs = nullptr;
+    Alder::Shader *ps = nullptr;
+
+    bool init();
+    void apply(const RenderItem &item, const FrameParams &frame) const;
+};
+
+struct RenderItem
+{
+    Material *material;
+    Alder::StaticMesh mesh; // each submesh carries its own albedo.
+    Matrix world;
+    const CelestialBody *body = nullptr; // body items follow the same position used by the player.
+    Vec4 tint = {1, 1, 1, 1};
+    float phase = 0.0f;
+};
+
+class SceneRenderer
+{
+public:
+    SceneRenderer();
+    SceneRenderer(const SceneRenderer &) = delete;
+    SceneRenderer &operator=(const SceneRenderer &) = delete;
+    bool addBody(const CelestialBody &body,
+                 const LevelLoader::LevelBodyDesc &desc);
+
+    bool addObject(const LevelLoader::LevelObjectDesc &desc,
+                   const CelestialBody *body,
+                   const CelestialBody &home,
+                   const Vec3 &spawnEye);
+    bool init();
+    void draw(const FrameParams &frame) const;
+
+private:
+    Material emissive_;
+    Material opaque_;
+    Material grass_;
+    std::vector<RenderItem> items_;
+    float nextGrassPhase_ = 0.0f;
+};

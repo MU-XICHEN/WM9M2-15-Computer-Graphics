@@ -127,6 +127,11 @@ namespace Alder
         return true;
     }
 
+    void StaticMesh::addSubmesh(const Mesh &mesh, const Texture *albedo)
+    {
+        submeshes_.push_back({mesh, albedo});
+    }
+
     void StaticMesh::draw() const
     {
         for (const auto &submesh : submeshes_)

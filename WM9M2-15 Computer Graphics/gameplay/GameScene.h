@@ -11,7 +11,9 @@ public:
     ~GameScene();
 
     bool init(int width, int height);
+    // advance the scene clock by dt when no absolute time is supplied.
     void update(float dt);
+    void update(float dt, double totalTime);
     void draw() const;
 
 private:
