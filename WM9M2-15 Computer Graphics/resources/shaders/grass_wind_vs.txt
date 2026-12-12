@@ -1,11 +1,9 @@
 cbuffer Transform : register(b0)
 {
-    row_major float4x4 world;
     row_major float4x4 viewProj;
     float time;
     float swayAmp;
     float swaySpeed;
-    float swayPhase;
     float2 windDir;
 };
 
@@ -15,6 +13,11 @@ struct VS_INPUT
     float3 Normal : NORMAL;
     float4 Tangent : TANGENT;
     float2 UV : TEXCOORD;
+    float4 World0 : WORLD0;
+    float4 World1 : WORLD1;
+    float4 World2 : WORLD2;
+    float4 World3 : WORLD3;
+    float Phase : PHASE;
 };
 
 struct PS_INPUT
@@ -31,11 +34,12 @@ PS_INPUT VS(VS_INPUT input)
     const float3 normal = float3(input.Normal.x, -input.Normal.z, input.Normal.y);
 
     const float height = 1.0f - input.UV.y;
-    const float sway = swayAmp * sin(time * swaySpeed + swayPhase);
+    const float sway = swayAmp * sin(time * swaySpeed + input.Phase);
     pos.xz += windDir * (height * sway);
 
-    PS_INPUT output;
+    const float4x4 world = float4x4(input.World0, input.World1, input.World2, input.World3);
     const float4 worldPos = mul(world, float4(pos, 1.0f));
+    PS_INPUT output;
     output.Pos = mul(viewProj, worldPos);
     output.WorldPos = worldPos.xyz;
     output.Normal = mul((float3x3)world, normal);

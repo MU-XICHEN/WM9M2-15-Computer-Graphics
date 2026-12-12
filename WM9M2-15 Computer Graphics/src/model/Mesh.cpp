@@ -8,6 +8,30 @@
 
 namespace Alder
 {
+    namespace
+    {
+        HRESULT createBuffer(unsigned int size, ID3D12Resource **buffer)
+        {
+            D3D12_HEAP_PROPERTIES heapProps = {};
+            heapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
+            heapProps.CreationNodeMask = 1;
+            heapProps.VisibleNodeMask = 1;
+
+            D3D12_RESOURCE_DESC desc = {};
+            desc.Width = size;
+            desc.Height = 1;
+            desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+            desc.DepthOrArraySize = 1;
+            desc.MipLevels = 1;
+            desc.SampleDesc.Count = 1;
+            desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+
+            return g_pipeline.device()->CreateCommittedResource(
+                &heapProps, D3D12_HEAP_FLAG_NONE, &desc,
+                D3D12_RESOURCE_STATE_COMMON, nullptr, IID_PPV_ARGS(buffer));
+        }
+    }
+
     void Mesh::init(const std::vector<STATIC_VERTEX> &vertices,
                     const std::vector<unsigned int> &indices)
     {
@@ -19,44 +43,17 @@ namespace Alder
     void Mesh::init(const void *vertices, int vertexSizeInBytes, int numVertices,
                     const unsigned int *indices, int numIndices)
     {
-        D3D12_HEAP_PROPERTIES heapprops = {};
-        heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
-        heapprops.CreationNodeMask = 1;
-        heapprops.VisibleNodeMask = 1;
-
-        D3D12_RESOURCE_DESC vbDesc = {};
-        vbDesc.Width = numVertices * vertexSizeInBytes;
-        vbDesc.Height = 1;
-        vbDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        vbDesc.DepthOrArraySize = 1;
-        vbDesc.MipLevels = 1;
-        vbDesc.SampleDesc.Count = 1;
-        vbDesc.SampleDesc.Quality = 0;
-        vbDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-
-        g_pipeline.device()->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &vbDesc,
-                                                     D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(&vertexBuffer));
-
-        g_pipeline.uploadResource(vertexBuffer.Get(), vertices, numVertices * vertexSizeInBytes,
+        const auto vertexDataSize = static_cast<unsigned int>(numVertices * vertexSizeInBytes);
+        createBuffer(vertexDataSize, vertexBuffer.ReleaseAndGetAddressOf());
+        g_pipeline.uploadResource(vertexBuffer.Get(), vertices, vertexDataSize,
                                   D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
 
         vbView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
         vbView.StrideInBytes = vertexSizeInBytes;
-        vbView.SizeInBytes = numVertices * vertexSizeInBytes;
+        vbView.SizeInBytes = vertexDataSize;
 
-        D3D12_RESOURCE_DESC ibDesc;
-        memset(&ibDesc, 0, sizeof(D3D12_RESOURCE_DESC));
         const auto indexDataSize = static_cast<unsigned int>(numIndices * sizeof(unsigned int));
-        ibDesc.Width = indexDataSize;
-        ibDesc.Height = 1;
-        ibDesc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-        ibDesc.DepthOrArraySize = 1;
-        ibDesc.MipLevels = 1;
-        ibDesc.SampleDesc.Count = 1;
-        ibDesc.SampleDesc.Quality = 0;
-        ibDesc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-        g_pipeline.device()->CreateCommittedResource(&heapprops, D3D12_HEAP_FLAG_NONE, &ibDesc,
-                                                     D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(&indexBuffer));
+        createBuffer(indexDataSize, indexBuffer.ReleaseAndGetAddressOf());
         g_pipeline.uploadResource(indexBuffer.Get(), indices, indexDataSize,
                                   D3D12_RESOURCE_STATE_INDEX_BUFFER);
 
@@ -66,12 +63,12 @@ namespace Alder
         numMeshIndices = numIndices;
     }
 
-    void Mesh::draw() const
+    void Mesh::draw(unsigned int instanceCount) const
     {
         g_pipeline.getCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         g_pipeline.getCommandList()->IASetVertexBuffers(0, 1, &vbView);
         g_pipeline.getCommandList()->IASetIndexBuffer(&ibView);
-        g_pipeline.getCommandList()->DrawIndexedInstanced(numMeshIndices, 1, 0, 0, 0);
+        g_pipeline.getCommandList()->DrawIndexedInstanced(numMeshIndices, instanceCount, 0, 0, 0);
     }
 
     // StaticMesh implementation
@@ -132,24 +129,47 @@ namespace Alder
         submeshes_.push_back({mesh, albedo});
     }
 
+    bool StaticMesh::setInstances(const std::vector<MeshInstance> &instances)
+    {
+        const auto size = static_cast<unsigned int>(instances.size() * sizeof(MeshInstance));
+        ComPtr<ID3D12Resource> buffer;
+        if (FAILED(createBuffer(size, buffer.GetAddressOf())))
+            return false;
+
+        g_pipeline.uploadResource(buffer.Get(), instances.data(), size,
+                                  D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+        instanceView_ = {buffer->GetGPUVirtualAddress(), size, sizeof(MeshInstance)};
+        instanceCount_ = static_cast<unsigned int>(instances.size());
+        instanceBuffer_.Swap(buffer);
+        return true;
+    }
+
+    void StaticMesh::bindInstances() const
+    {
+        if (isInstanced())
+            g_pipeline.getCommandList()->IASetVertexBuffers(1, 1, &instanceView_);
+    }
+
     void StaticMesh::draw() const
     {
+        bindInstances();
         for (const auto &submesh : submeshes_)
-            submesh.mesh.draw();
+            submesh.mesh.draw(instanceCount_);
     }
 
     void StaticMesh::draw(const Shader &pixelShader, const std::string &textureName) const
     {
+        bindInstances();
         for (const auto &submesh : submeshes_)
         {
             pixelShader.updateTexturePS(textureName, submesh.albedo->heapOffset());
-            submesh.mesh.draw();
+            submesh.mesh.draw(instanceCount_);
         }
     }
 
     D3D12_INPUT_LAYOUT_DESC StaticMesh::inputLayout() const
     {
-        return VertexLayoutCache::getStaticLayout();
+        return isInstanced() ? VertexLayoutCache::getInstancedLayout() : VertexLayoutCache::getStaticLayout();
     }
 
     std::size_t StaticMesh::submeshCount() const

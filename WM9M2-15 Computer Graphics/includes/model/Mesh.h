@@ -28,7 +28,7 @@ namespace Alder
         void init(const void *vertices, int vertexSizeInBytes, int numVertices,
                   const unsigned int *indices, int numIndices);
 
-        void draw() const;
+        void draw(unsigned int instanceCount = 1) const;
     };
 
     class StaticMesh
@@ -37,6 +37,9 @@ namespace Alder
         // load or replace the mesh while the graphics queue is idle
         bool load(const std::string &filename, const std::string &texturePath = {});
         void addSubmesh(const Mesh &mesh, const Texture *albedo);
+        // upload a nonempty batch while the graphics queue is idle.
+        bool setInstances(const std::vector<MeshInstance> &instances);
+        bool isInstanced() const { return instanceBuffer_ != nullptr; }
         void draw() const;
         void draw(const Shader &pixelShader, const std::string &textureName = "tex") const;
         D3D12_INPUT_LAYOUT_DESC inputLayout() const;
@@ -50,5 +53,10 @@ namespace Alder
         };
 
         std::vector<Submesh> submeshes_;
+        ComPtr<ID3D12Resource> instanceBuffer_;
+        D3D12_VERTEX_BUFFER_VIEW instanceView_ = {};
+        unsigned int instanceCount_ = 1;
+
+        void bindInstances() const;
     };
 }

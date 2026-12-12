@@ -1,8 +1,6 @@
 #pragma once
 
-#include <map>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "LevelLoader.h"
@@ -34,7 +32,7 @@ struct Material
     std::string psoName;
     const char *vsFile;
     const char *psFile;
-    void (*setParams)(const RenderItem &, const Matrix &, const FrameParams &);
+    void (*setParams)(const RenderItem &, const Vec3 &, const FrameParams &);
     D3D12_INPUT_LAYOUT_DESC layout = Alder::VertexLayoutCache::getStaticLayout();
     Alder::PSOState psoState = {};
 
@@ -49,10 +47,9 @@ struct RenderItem
 {
     Material *material;
     Alder::StaticMesh mesh; // each submesh carries its own albedo.
-    Matrix world;
     const CelestialBody *body = nullptr; // body items follow the same position used by the player.
+    Vec3 lightOrigin; // used by batches placed directly in world space.
     Vec4 tint = {1, 1, 1, 1};
-    float phase = 0.0f;
     const Alder::Texture *normal = nullptr;
 };
 
@@ -71,13 +68,22 @@ public:
     void draw(const FrameParams &frame) const;
 
 private:
+    struct InstanceBatch
+    {
+        RenderItem item;
+        std::string modelPath;
+        std::string texturePath;
+        std::vector<Alder::MeshInstance> instances;
+    };
+
     Material emissive_;
     Material opaque_;
+    Material instancedOpaque_;
     Material normalMapped_;
     Material grass_;
     Material skybox_;
     std::vector<RenderItem> items_;
     Alder::Mesh planeMesh_;
-    std::map<std::pair<std::string, std::string>, Alder::StaticMesh> staticMeshes_;
+    std::vector<InstanceBatch> batches_;
     float nextGrassPhase_ = 0.0f;
 };

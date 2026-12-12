@@ -29,15 +29,15 @@ namespace
         return true;
     }
 
-    void setEmissive(const RenderItem &item, const Matrix &, const FrameParams &)
+    void setEmissive(const RenderItem &item, const Vec3 &, const FrameParams &)
     {
         item.material->ps->updateConstant("colour", item.tint.v);
     }
 
-    void setLighting(const RenderItem &item, const Matrix &world, const FrameParams &frame)
+    void setLighting(const RenderItem &item, const Vec3 &lightOrigin, const FrameParams &frame)
     {
-        // approximate sunlight with a constant direction across each mesh.
-        const Vec3 lightDir = (frame.sunPos - world.mulPoint(Vec3())).normalize();
+        // approximate sunlight with one direction per mesh or instance batch.
+        const Vec3 lightDir = (frame.sunPos - lightOrigin).normalize();
         const Vec3 lightColor(3.0f, 2.85f, 2.7f);
         const Vec3 ambient(0.45f, 0.45f, 0.45f);
         const float specularStrength = 0.12f;
@@ -53,14 +53,14 @@ namespace
         ps.updateConstant("specularPower", &specularPower);
     }
 
-    void setNormalLighting(const RenderItem &item, const Matrix &world, const FrameParams &frame)
+    void setNormalLighting(const RenderItem &item, const Vec3 &lightOrigin, const FrameParams &frame)
     {
-        setLighting(item, world, frame);
+        setLighting(item, lightOrigin, frame);
         auto &ps = *item.material->ps;
         ps.updateTexturePS("normalTex", item.normal->heapOffset());
     }
 
-    void setGrassWind(const RenderItem &item, const Matrix &world, const FrameParams &frame)
+    void setGrassWind(const RenderItem &item, const Vec3 &lightOrigin, const FrameParams &frame)
     {
         const float swayAmp = 0.18f;
         const float swaySpeed = 2.0f;
@@ -70,9 +70,8 @@ namespace
         vs.updateConstant("time", &frame.time);
         vs.updateConstant("swayAmp", &swayAmp);
         vs.updateConstant("swaySpeed", &swaySpeed);
-        vs.updateConstant("swayPhase", &item.phase);
         vs.updateConstant("windDir", windDir.v);
-        setLighting(item, world, frame);
+        setLighting(item, lightOrigin, frame);
     }
 }
 
@@ -96,10 +95,14 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
         vs->updateConstant("skyViewProj", &frame.skyViewProj);
     else
     {
-        const Matrix world = item.body ? Matrix::translation(item.body->position) : item.world;
-        vs->updateConstant("world", &world);
+        if (!item.mesh.isInstanced())
+        {
+            const Matrix world = Matrix::translation(item.body->position);
+            vs->updateConstant("world", &world);
+        }
         vs->updateConstant("viewProj", &frame.viewProj);
-        setParams(item, world, frame);
+        const Vec3 &lightOrigin = item.body ? item.body->position : item.lightOrigin;
+        setParams(item, lightOrigin, frame);
     }
 
     // apply advances each shader's constant buffer ring for the next item.
@@ -110,8 +113,11 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
 SceneRenderer::SceneRenderer()
     : emissive_{RenderStage::Emissive, "CelestialEmissive", "lit_textured_vs.txt", "emissive_ps.txt", setEmissive},
       opaque_{RenderStage::Opaque, "OpaqueLit", "lit_textured_vs.txt", "lit_textured_ps.txt", setLighting},
+      instancedOpaque_{RenderStage::Opaque, "InstancedOpaque", "lit_instanced_vs.txt", "lit_textured_ps.txt",
+                       setLighting, Alder::VertexLayoutCache::getInstancedLayout()},
       normalMapped_{RenderStage::Opaque, "OpaqueNormal", "lit_normal_vs.txt", "lit_normal_ps.txt", setNormalLighting},
-      grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt", setGrassWind},
+      grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt",
+             setGrassWind, Alder::VertexLayoutCache::getInstancedLayout()},
       skybox_{RenderStage::Skybox, "Skybox", "skybox_vs.txt", "skybox_ps.txt", nullptr, {skyboxElements, 2}, {D3D12_CULL_MODE_NONE, D3D12_COMPARISON_FUNC_LESS_EQUAL, false}}
 {
 }
@@ -141,52 +147,44 @@ bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelB
 bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body)
 {
     using Type = LevelLoader::LevelObjectType;
-    RenderItem item{&opaque_};
-    bool loaded = false;
+    const bool isGrass = desc.type == Type::Grass;
+    if (!isGrass && desc.type != Type::StaticMesh)
+        return false;
 
-    // select geometry and material once, while reading the level.
-    switch (desc.type)
+    Material *material = isGrass ? &grass_ : &instancedOpaque_;
+    // all surface objects use yaw around their local radial up.
+    const Matrix world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
+    const Alder::MeshInstance instance{world, isGrass ? nextGrassPhase_++ : 0.0f};
+
+    // share geometry and lighting among matching objects on the same body.
+    for (auto &batch : batches_)
     {
-    case Type::Grass:
+        if (batch.item.material == material && batch.item.body == body &&
+            batch.modelPath == desc.modelPath && batch.texturePath == desc.texturePath)
+        {
+            batch.instances.push_back(instance);
+            return true;
+        }
+    }
+
+    RenderItem item{material};
+    item.body = body;
+    item.lightOrigin = world.mulPoint(Vec3());
+    if (isGrass)
     {
-        item.material = &grass_;
-        item.phase = nextGrassPhase_++;
         if (!planeMesh_.vertexBuffer)
         {
             Alder::Plane plane;
             plane.init(1, 1);
             planeMesh_ = plane.mesh();
         }
-        loaded = addTexturedMesh(item.mesh, planeMesh_, desc.texturePath);
-        break;
+        if (!addTexturedMesh(item.mesh, planeMesh_, desc.texturePath))
+            return false;
     }
-    case Type::StaticMesh:
-    {
-        // copies share the uploaded buffers, while texture overrides keep their own entries.
-        const auto key = std::make_pair(desc.modelPath, desc.texturePath);
-        const auto cached = staticMeshes_.find(key);
-        if (cached != staticMeshes_.end())
-        {
-            item.mesh = cached->second;
-            loaded = true;
-        }
-        else
-        {
-            // cache
-            loaded = item.mesh.load(desc.modelPath, desc.texturePath);
-            if (loaded)
-                staticMeshes_.emplace(key, item.mesh);
-        }
-        break;
-    }
-    }
-
-    if (!loaded)
+    else if (!item.mesh.load(desc.modelPath, desc.texturePath))
         return false;
 
-    // all surface objects use yaw around their local radial up.
-    item.world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
-    items_.push_back(std::move(item));
+    batches_.push_back({std::move(item), desc.modelPath, desc.texturePath, {instance}});
     return true;
 }
 
@@ -203,6 +201,16 @@ bool SceneRenderer::addSkybox(const std::string &path)
 
 bool SceneRenderer::init()
 {
+    // upload fixed instance data once, then draw batches alongside the other items.
+    for (auto &batch : batches_)
+    {
+        if (!batch.item.mesh.setInstances(batch.instances))
+            return false;
+    }
+    for (auto &batch : batches_)
+        items_.push_back(std::move(batch.item));
+    batches_.clear();
+
     std::sort(items_.begin(), items_.end(),
               [](const RenderItem &a,
                  const RenderItem &b)
