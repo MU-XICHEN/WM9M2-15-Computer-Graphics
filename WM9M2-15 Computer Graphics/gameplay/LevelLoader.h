@@ -69,5 +69,6 @@ struct LevelLoader
         std::string homeBody = "Earth";
         std::vector<LevelBodyDesc> bodies;
         std::vector<LevelObjectDesc> objects;
+        std::string skyboxPath;
     };
 };

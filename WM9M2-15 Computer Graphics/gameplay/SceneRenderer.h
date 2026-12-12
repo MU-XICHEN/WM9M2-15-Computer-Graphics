@@ -7,6 +7,7 @@
 
 #include "LevelLoader.h"
 #include "model/Mesh.h"
+#include "pipeline/PSOManager.h"
 
 struct FrameParams
 {
@@ -14,13 +15,15 @@ struct FrameParams
     Vec3 sunPos;
     Vec3 eye;
     float time;
+    Matrix skyViewProj;
 };
 
 enum class RenderStage
 {
     Emissive,
     Opaque,
-    AlphaTest
+    AlphaTest,
+    Skybox
 };
 
 struct RenderItem;
@@ -33,6 +36,7 @@ struct Material
     const char *psFile;
     void (*setParams)(const RenderItem &, const Matrix &, const FrameParams &);
     D3D12_INPUT_LAYOUT_DESC layout = Alder::VertexLayoutCache::getStaticLayout();
+    Alder::PSOState psoState = {};
 
     Alder::Shader *vs = nullptr;
     Alder::Shader *ps = nullptr;
@@ -61,6 +65,7 @@ public:
                  const LevelLoader::LevelBodyDesc &desc);
 
     bool addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body);
+    bool addSkybox(const std::string &path);
     bool init();
     void draw(const FrameParams &frame) const;
 
@@ -68,6 +73,7 @@ private:
     Material emissive_;
     Material opaque_;
     Material grass_;
+    Material skybox_;
     std::vector<RenderItem> items_;
     Alder::Mesh planeMesh_;
     std::map<std::pair<std::string, std::string>, Alder::StaticMesh> staticMeshes_;

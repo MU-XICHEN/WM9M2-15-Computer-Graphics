@@ -54,6 +54,8 @@ bool LevelLoader::load(const std::string &filename, LevelDesc &level)
 
         if (key == "home")
             fields >> level.homeBody;
+        else if (key == "skybox")
+            fields >> level.skyboxPath;
         else if (key == "body")
             parseBody(fields, level.bodies.emplace_back());
         else

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 #include "SceneRenderer.h"
@@ -11,6 +12,13 @@
 
 namespace
 {
+    // the skybox reads only position and uv from the static vertex.
+    const D3D12_INPUT_ELEMENT_DESC skyboxElements[] = {
+        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Alder::STATIC_VERTEX, pos),
+         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(Alder::STATIC_VERTEX, tu),
+         D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0}};
+
     bool addTexturedMesh(Alder::StaticMesh &model, const Alder::Mesh &mesh, const std::string &path)
     {
         const Alder::Texture *albedo = Alder::g_texture_manager.load(path);
@@ -71,16 +79,21 @@ bool Material::init()
     if (!vs || !ps)
         return false;
 
-    Alder::g_pso_manager.createPSO(psoName, vs->bytecode(), ps->bytecode(), layout);
+    Alder::g_pso_manager.createPSO(psoName, vs->bytecode(), ps->bytecode(), layout, psoState);
     return true;
 }
 
 void Material::apply(const RenderItem &item, const FrameParams &frame) const
 {
-    const Matrix world = item.body ? Matrix::translation(item.body->position) : item.world;
-    vs->updateConstant("world", &world);
-    vs->updateConstant("viewProj", &frame.viewProj);
-    setParams(item, world, frame);
+    if (stage == RenderStage::Skybox)
+        vs->updateConstant("skyViewProj", &frame.skyViewProj);
+    else
+    {
+        const Matrix world = item.body ? Matrix::translation(item.body->position) : item.world;
+        vs->updateConstant("world", &world);
+        vs->updateConstant("viewProj", &frame.viewProj);
+        setParams(item, world, frame);
+    }
 
     // apply advances each shader's constant buffer ring for the next item.
     vs->apply(CB_VS_SLOT_INDEX);
@@ -90,7 +103,8 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
 SceneRenderer::SceneRenderer()
     : emissive_{RenderStage::Emissive, "CelestialEmissive", "lit_textured_vs.txt", "emissive_ps.txt", setEmissive},
       opaque_{RenderStage::Opaque, "OpaqueLit", "lit_textured_vs.txt", "lit_textured_ps.txt", setLighting},
-      grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt", setGrassWind}
+      grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt", setGrassWind},
+      skybox_{RenderStage::Skybox, "Skybox", "skybox_vs.txt", "skybox_ps.txt", nullptr, {skyboxElements, 2}, {D3D12_CULL_MODE_NONE, D3D12_COMPARISON_FUNC_LESS_EQUAL, false}}
 {
 }
 
@@ -160,11 +174,23 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const Ce
     return true;
 }
 
+bool SceneRenderer::addSkybox(const std::string &path)
+{
+    RenderItem item{&skybox_};
+    Alder::Sphere sphere;
+    if (!sphere.init(1.0f, 32, 48) || !addTexturedMesh(item.mesh, sphere.mesh(), path))
+        return false;
+
+    items_.push_back(std::move(item));
+    return true;
+}
+
 bool SceneRenderer::init()
 {
-    // draw cutout foliage against the depth written by the opaque objects.
-    std::stable_sort(items_.begin(), items_.end(), [](const RenderItem &a, const RenderItem &b)
-                     { return a.material->stage < b.material->stage; });
+    std::sort(items_.begin(), items_.end(),
+              [](const RenderItem &a,
+                 const RenderItem &b)
+              { return a.material->stage < b.material->stage; });
 
     for (const auto &item : items_)
     {

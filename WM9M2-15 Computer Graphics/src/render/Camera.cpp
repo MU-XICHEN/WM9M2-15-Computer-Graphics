@@ -100,4 +100,11 @@ namespace Alder
     {
         return projection_ * viewMatrix();
     }
+
+    Matrix Camera::skyViewProjMatrix() const
+    {
+        // build the same view orientation with the eye at the origin.
+        const Matrix skyView = Matrix::lookAt(Vec4(Vec3()), Vec4(forward_), Vec4(up_, 0.0f));
+        return projection_ * skyView;
+    }
 }

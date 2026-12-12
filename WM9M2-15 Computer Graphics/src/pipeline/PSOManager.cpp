@@ -27,7 +27,11 @@ namespace Alder
         impl_.reset();
     }
 
-    void PSOManager::createPSO(const std::string &name, ID3DBlob *vs, ID3DBlob *ps, D3D12_INPUT_LAYOUT_DESC layout)
+    void PSOManager::createPSO(const std::string &name,
+                               ID3DBlob *vs,
+                               ID3DBlob *ps,
+                               D3D12_INPUT_LAYOUT_DESC layout,
+                               const PSOState &state)
     {
         if (impl_->psos_.find(name) != impl_->psos_.end())
         {
@@ -43,7 +47,7 @@ namespace Alder
         // rasterizer desc.
         D3D12_RASTERIZER_DESC rasterDesc = {};
         rasterDesc.FillMode = D3D12_FILL_MODE_SOLID;
-        rasterDesc.CullMode = D3D12_CULL_MODE_NONE;
+        rasterDesc.CullMode = state.cullMode;
         rasterDesc.FrontCounterClockwise = FALSE;
         rasterDesc.DepthBias = D3D12_DEFAULT_DEPTH_BIAS;
         rasterDesc.DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP;
@@ -58,8 +62,8 @@ namespace Alder
         // depthstencil desc.
         D3D12_DEPTH_STENCIL_DESC depthStencilDesc = {};
         depthStencilDesc.DepthEnable = TRUE;
-        depthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-        depthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS;
+        depthStencilDesc.DepthWriteMask = state.depthWrite ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+        depthStencilDesc.DepthFunc = state.depthFunc;
         depthStencilDesc.StencilEnable = FALSE;
         plDesc.DepthStencilState = depthStencilDesc;
 
@@ -76,6 +80,22 @@ namespace Alder
         for (int i = 0; i < D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT; i++)
         {
             blendDesc.RenderTarget[i] = defaultRenderTargetBlend;
+        }
+
+        auto &target = blendDesc.RenderTarget[0];
+        if (state.blendMode == BlendMode::Alpha)
+        {
+            target.BlendEnable = TRUE;
+            target.SrcBlend = D3D12_BLEND_SRC_ALPHA;
+            target.DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
+            target.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
+        }
+        else if (state.blendMode == BlendMode::Additive)
+        {
+            // source and destination colors add directly.
+            target.BlendEnable = TRUE;
+            target.DestBlend = D3D12_BLEND_ONE;
+            target.DestBlendAlpha = D3D12_BLEND_ONE;
         }
         plDesc.BlendState = blendDesc;
 

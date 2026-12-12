@@ -1,0 +1,26 @@
+cbuffer Transform : register(b0)
+{
+    row_major float4x4 skyViewProj;
+};
+
+struct VS_INPUT
+{
+    float3 Pos : POSITION;
+    float2 UV : TEXCOORD0;
+};
+
+struct PS_INPUT
+{
+    float4 Pos : SV_POSITION;
+    float2 UV : TEXCOORD0;
+};
+
+PS_INPUT VS(VS_INPUT input)
+{
+    PS_INPUT output;
+    const float4 clipPos = mul(skyViewProj, float4(input.Pos, 1.0f));
+    // z equals w so the skybox lands at depth 1 after division.
+    output.Pos = clipPos.xyww;
+    output.UV = input.UV;
+    return output;
+}

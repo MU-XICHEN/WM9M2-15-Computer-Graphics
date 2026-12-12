@@ -23,6 +23,7 @@ namespace Alder
         Matrix viewMatrix() const;
         const Matrix &projectionMatrix() const { return projection_; }
         Matrix viewProjMatrix() const;
+        Matrix skyViewProjMatrix() const;
 
     private:
         Vec3 position_;

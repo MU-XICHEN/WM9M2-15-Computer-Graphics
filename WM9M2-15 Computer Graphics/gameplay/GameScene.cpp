@@ -53,6 +53,10 @@ public:
                 return false;
         }
 
+        // skybox
+        if (!initSkyBox(level))
+            return false;
+
         Alder::g_pipeline.setClearColor(0.01f, 0.01f, 0.02f, 1.0f);
         return renderer_.init();
     }
@@ -67,7 +71,8 @@ public:
 
     void draw() const
     {
-        renderer_.draw({viewProj_, sun_->position, player_.eyePosition(), static_cast<float>(time_)});
+        renderer_.draw({viewProj_, sun_->position, player_.eyePosition(), static_cast<float>(time_),
+                        camera_.skyViewProjMatrix()});
     }
 
 private:
@@ -90,6 +95,14 @@ private:
         const float fov = 75.0f * std::numbers::pi_v<float> / 180.0f;
         camera_.setProjection(fov, static_cast<float>(width) / height, 0.1f, 5000.0f);
         viewProj_ = camera_.viewProjMatrix();
+    }
+
+    bool initSkyBox(const LevelLoader::LevelDesc &level)
+    {
+        if (level.skyboxPath.empty())
+            return false;
+
+        return renderer_.addSkybox(level.skyboxPath);
     }
 
     std::vector<CelestialBody> bodies_;
