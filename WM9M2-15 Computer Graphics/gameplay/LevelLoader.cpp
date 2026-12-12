@@ -126,6 +126,8 @@ namespace
             return LevelObjectType::StaticMesh;
         if (key == "grass")
             return LevelObjectType::Grass;
+        if (key == "character")
+            return LevelObjectType::Character;
 
         return LevelObjectType::Plane;
     }

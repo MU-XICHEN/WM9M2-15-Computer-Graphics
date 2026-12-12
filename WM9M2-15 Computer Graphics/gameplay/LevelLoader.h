@@ -31,7 +31,8 @@ struct LevelLoader
         Cube,
         Sphere,
         StaticMesh,
-        Grass
+        Grass,
+        Character
     };
 
     struct LevelBodyDesc

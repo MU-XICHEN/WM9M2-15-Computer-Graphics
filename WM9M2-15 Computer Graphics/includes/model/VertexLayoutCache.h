@@ -20,6 +20,17 @@ namespace Alder
         float phase = 0.0f;
     };
 
+    struct ANIMATED_VERTEX
+    {
+        Vec3 pos;
+        Vec3 normal;
+        Vec4 tangent;
+        float tu;
+        float tv;
+        unsigned int boneIds[4];
+        float boneWeights[4];
+    };
+
     class VertexLayoutCache
     {
     public:
@@ -31,6 +42,18 @@ namespace Alder
         static const D3D12_INPUT_LAYOUT_DESC getInstancedLayout()
         {
             return {elements_, std::size(elements_)};
+        }
+
+        static D3D12_INPUT_LAYOUT_DESC getAnimatedLayout()
+        {
+            static constexpr D3D12_INPUT_ELEMENT_DESC elements[] = {
+                elements_[0], elements_[1], elements_[2], elements_[3],
+                {"BONEIDS", 0, DXGI_FORMAT_R32G32B32A32_UINT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+                 D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+                {"BONEWEIGHTS", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D12_APPEND_ALIGNED_ELEMENT,
+                 D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0},
+            };
+            return {elements, std::size(elements)};
         }
 
     private:

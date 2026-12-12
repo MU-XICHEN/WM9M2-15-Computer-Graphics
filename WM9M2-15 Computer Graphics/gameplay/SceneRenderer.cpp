@@ -95,7 +95,12 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
         vs->updateConstant("skyViewProj", &frame.skyViewProj);
     else
     {
-        if (!item.mesh.isInstanced())
+        if (item.character)
+        {
+            vs->updateConstant("world", &item.character->world());
+            vs->updateConstant("bones", item.character->boneMatrices());
+        }
+        else if (!item.mesh.isInstanced())
         {
             const Matrix world = Matrix::translation(item.body->position);
             vs->updateConstant("world", &world);
@@ -115,6 +120,8 @@ SceneRenderer::SceneRenderer()
       opaque_{RenderStage::Opaque, "OpaqueLit", "lit_textured_vs.txt", "lit_textured_ps.txt", setLighting},
       instancedOpaque_{RenderStage::Opaque, "InstancedOpaque", "lit_instanced_vs.txt", "lit_textured_ps.txt",
                        setLighting, Alder::VertexLayoutCache::getInstancedLayout()},
+      animated_{RenderStage::Opaque, "AnimatedOpaque", "lit_animated_vs.txt", "lit_textured_ps.txt",
+                setLighting, Alder::VertexLayoutCache::getAnimatedLayout()},
       normalMapped_{RenderStage::Opaque, "OpaqueNormal", "lit_normal_vs.txt", "lit_normal_ps.txt", setNormalLighting},
       grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt",
              setGrassWind, Alder::VertexLayoutCache::getInstancedLayout()},
@@ -147,13 +154,25 @@ bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelB
 bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body)
 {
     using Type = LevelLoader::LevelObjectType;
+    // all surface objects use yaw around their local radial up.
+    const Matrix world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
+    if (desc.type == Type::Character)
+    {
+        RenderItem item{&animated_};
+        item.character = std::make_unique<AnimatedCharacter>();
+        if (!item.character->init(desc.modelPath, desc.texturePath, world))
+            return false;
+
+        item.lightOrigin = world.mulPoint(Vec3());
+        items_.push_back(std::move(item));
+        return true;
+    }
+
     const bool isGrass = desc.type == Type::Grass;
     if (!isGrass && desc.type != Type::StaticMesh)
         return false;
 
     Material *material = isGrass ? &grass_ : &instancedOpaque_;
-    // all surface objects use yaw around their local radial up.
-    const Matrix world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
     const Alder::MeshInstance instance{world, isGrass ? nextGrassPhase_++ : 0.0f};
 
     // share geometry and lighting among matching objects on the same body.
@@ -224,6 +243,15 @@ bool SceneRenderer::init()
     return true;
 }
 
+void SceneRenderer::updateCharacters(float dt, const Vec3 &playerPos)
+{
+    for (auto &item : items_)
+    {
+        if (item.character)
+            item.character->update(dt, playerPos);
+    }
+}
+
 void SceneRenderer::draw(const FrameParams &frame) const
 {
     Alder::g_pipeline.beginRenderPass();
@@ -236,6 +264,9 @@ void SceneRenderer::draw(const FrameParams &frame) const
             Alder::g_pso_manager.bind(bound->psoName);
         }
         bound->apply(item, frame);
-        item.mesh.draw(*bound->ps);
+        if (item.character)
+            item.character->draw(*bound->ps);
+        else
+            item.mesh.draw(*bound->ps);
     }
 }

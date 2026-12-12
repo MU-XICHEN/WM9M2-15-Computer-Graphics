@@ -8,3 +8,4 @@ body Moon radius 35 position 870 100 190 color 0.8 0.8 0.85 texture resources/te
 static_mesh body Earth count 28 seed 11 scale 0.01 model resources/models/acacia_003.gem texture resources/models/Textures/Textures1_alb.png
 static_mesh body Earth count 15 seed 28 scale 8 model resources/models/Bunny.gem texture resources/models/Textures/One_alb.png
 grass body Earth count 240 seed 33 scale_range 1.2 2.1 texture resources/textures/grass_albedo.png
+character body Earth dir -1 3 0 yaw -0.79 scale 0.01 0.01 0.01 model resources/models/TRex.gem texture resources/models/Textures/T-rex_Base_Color_alb.png

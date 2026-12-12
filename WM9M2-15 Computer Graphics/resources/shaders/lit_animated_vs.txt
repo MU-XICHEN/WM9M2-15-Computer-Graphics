@@ -1,0 +1,41 @@
+cbuffer Transform : register(b0)
+{
+    row_major float4x4 world;
+    row_major float4x4 viewProj;
+    row_major float4x4 bones[256];
+};
+
+struct VS_INPUT
+{
+    float3 Pos : POSITION;
+    float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
+    float2 UV : TEXCOORD;
+    uint4 BoneIds : BONEIDS;
+    float4 BoneWeights : BONEWEIGHTS;
+};
+
+struct PS_INPUT
+{
+    float4 Pos : SV_POSITION;
+    float3 WorldPos : TEXCOORD1;
+    float3 Normal : NORMAL;
+    float2 UV : TEXCOORD0;
+};
+
+PS_INPUT VS(VS_INPUT input)
+{
+    // blend the four bone transforms before moving the vertex into world space.
+    float4x4 skin = bones[input.BoneIds.x] * input.BoneWeights.x;
+    skin += bones[input.BoneIds.y] * input.BoneWeights.y;
+    skin += bones[input.BoneIds.z] * input.BoneWeights.z;
+    skin += bones[input.BoneIds.w] * input.BoneWeights.w;
+
+    PS_INPUT output;
+    const float4 worldPos = mul(world, mul(skin, float4(input.Pos, 1.0f)));
+    output.Pos = mul(viewProj, worldPos);
+    output.WorldPos = worldPos.xyz;
+    output.Normal = mul((float3x3)world, mul((float3x3)skin, input.Normal));
+    output.UV = input.UV;
+    return output;
+}

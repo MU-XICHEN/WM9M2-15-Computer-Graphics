@@ -65,6 +65,7 @@ public:
     {
         time_ = totalTime;
         player_.update(dt);
+        renderer_.updateCharacters(dt, player_.eyePosition());
         camera_.setPose(player_.eyePosition(), player_.viewForward(), player_.up());
         viewProj_ = camera_.viewProjMatrix();
     }

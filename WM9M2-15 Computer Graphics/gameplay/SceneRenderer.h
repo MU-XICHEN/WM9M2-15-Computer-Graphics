@@ -1,8 +1,10 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "AnimatedCharacter.h"
 #include "LevelLoader.h"
 #include "model/Mesh.h"
 #include "pipeline/PSOManager.h"
@@ -51,6 +53,7 @@ struct RenderItem
     Vec3 lightOrigin; // used by batches placed directly in world space.
     Vec4 tint = {1, 1, 1, 1};
     const Alder::Texture *normal = nullptr;
+    std::unique_ptr<AnimatedCharacter> character;
 };
 
 class SceneRenderer
@@ -65,6 +68,7 @@ public:
     bool addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body);
     bool addSkybox(const std::string &path);
     bool init();
+    void updateCharacters(float dt, const Vec3 &playerPos);
     void draw(const FrameParams &frame) const;
 
 private:
@@ -79,6 +83,7 @@ private:
     Material emissive_;
     Material opaque_;
     Material instancedOpaque_;
+    Material animated_;
     Material normalMapped_;
     Material grass_;
     Material skybox_;
