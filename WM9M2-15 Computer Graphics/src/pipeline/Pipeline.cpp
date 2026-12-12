@@ -324,19 +324,21 @@ namespace Alder
                 parameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
             }
 
-            // expose t0-t7 to the pixel shader
-            D3D12_DESCRIPTOR_RANGE srvRange = {};
-            srvRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-            srvRange.NumDescriptors = 8;
-            srvRange.BaseShaderRegister = 0;
-            srvRange.RegisterSpace = 0;
-            srvRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+            // give each pixel texture register its own table so SRVs can be bound independently.
+            D3D12_DESCRIPTOR_RANGE srvRanges[SRV_TABLE_SLOT_COUNT] = {};
+            for (unsigned i = 0; i < SRV_TABLE_SLOT_COUNT; ++i)
+            {
+                auto &range = srvRanges[i];
+                range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+                range.NumDescriptors = 1;
+                range.BaseShaderRegister = i;
 
-            auto &srvTable = parameters[SRV_TABLE_SLOT_INDEX];
-            srvTable.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
-            srvTable.DescriptorTable.NumDescriptorRanges = 1;
-            srvTable.DescriptorTable.pDescriptorRanges = &srvRange;
-            srvTable.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+                auto &table = parameters[SRV_TABLE_SLOT_INDEX + i];
+                table.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+                table.DescriptorTable.NumDescriptorRanges = 1;
+                table.DescriptorTable.pDescriptorRanges = &range;
+                table.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+            }
 
             // use linear filtering and wrap addressing at s0
             D3D12_STATIC_SAMPLER_DESC staticSampler = {};
@@ -540,7 +542,7 @@ namespace Alder
             getCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
 
             ID3D12DescriptorHeap *heaps[] = {srvHeap_.heap()};
-            getCommandList()->SetDescriptorHeaps(SRV_TABLE_SLOT_COUNT, heaps);
+            getCommandList()->SetDescriptorHeaps(1, heaps);
         }
     };
 

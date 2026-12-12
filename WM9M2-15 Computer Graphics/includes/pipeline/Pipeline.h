@@ -18,7 +18,7 @@
 
 #define CB_VS_SLOT_COUNT 2
 #define CB_PS_SLOT_COUNT 2
-#define SRV_TABLE_SLOT_COUNT 1
+#define SRV_TABLE_SLOT_COUNT 8
 
 #define CB_VS_SLOT_INDEX 0
 #define CB_PS_SLOT_INDEX (CB_VS_SLOT_INDEX + CB_VS_SLOT_COUNT)
@@ -31,7 +31,6 @@ namespace Alder
         int maxCount = 0;
         maxCount = (std::max)(maxCount, CB_VS_SLOT_COUNT);
         maxCount = (std::max)(maxCount, CB_PS_SLOT_COUNT);
-        maxCount = (std::max)(maxCount, SRV_TABLE_SLOT_COUNT);
         return maxCount;
     }
 

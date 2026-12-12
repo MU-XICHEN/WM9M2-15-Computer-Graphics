@@ -131,6 +131,7 @@ namespace Alder
                 const float sinPhi = std::sin(phi);
                 const float cosPhi = std::cos(phi);
                 const Vec3 normal(sinTheta * cosPhi, cosTheta, sinTheta * sinPhi);
+                // tangent follows increasing texture u. cross(normal, tangent) follows increasing texture v.
                 const Vec4 tangent(sinPhi, 0, -cosPhi, 1);
                 vertices.push_back({normal * radius, normal, tangent, 1.0f - u, 1.0f - v});
             }

@@ -112,9 +112,8 @@ namespace Alder
         if (it == textureBindPoints_.end())
             return;
 
-        // place the texture at its reflected register relative to the table start.
-        const auto handle = g_pipeline.srvHeap().getGPUHandle(heapOffset - it->second);
-        g_pipeline.getCommandList()->SetGraphicsRootDescriptorTable(SRV_TABLE_SLOT_INDEX, handle);
+        const auto handle = g_pipeline.srvHeap().getGPUHandle(heapOffset);
+        g_pipeline.getCommandList()->SetGraphicsRootDescriptorTable(SRV_TABLE_SLOT_INDEX + it->second, handle);
     }
 
     void Shader::apply(unsigned int slotBaseIndex)

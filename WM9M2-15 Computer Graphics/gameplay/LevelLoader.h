@@ -42,6 +42,7 @@ struct LevelLoader
         Vec3 colour;
         std::string texturePath;
         bool emissive = false;
+        std::string normalPath;
     };
 
     struct LevelObjectDesc

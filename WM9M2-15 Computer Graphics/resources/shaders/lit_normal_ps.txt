@@ -1,0 +1,44 @@
+cbuffer Lighting : register(b0)
+{
+    float4 tint;
+    float3 lightDir;
+    float specularStrength;
+    float3 lightColor;
+    float specularPower;
+    float3 ambient;
+    float3 cameraPos;
+};
+
+Texture2D tex : register(t0);
+Texture2D normalTex : register(t1);
+SamplerState samplerLinear : register(s0);
+
+struct PS_INPUT
+{
+    float4 Pos : SV_POSITION;
+    float3 WorldPos : TEXCOORD1;
+    float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
+    float2 UV : TEXCOORD0;
+};
+
+float4 PS(PS_INPUT input) : SV_Target0
+{
+    const float PI = 3.14159265f;
+    const float3 albedo = tex.Sample(samplerLinear, input.UV).rgb * tint.rgb;
+    // rebuild an orthogonal frame after interpolation.
+    const float3 baseN = normalize(input.Normal);
+    const float3 T = normalize(input.Tangent.xyz - baseN * dot(baseN, input.Tangent.xyz));
+    const float3 B = cross(baseN, T) * input.Tangent.w;
+    const float3 sampleN = normalTex.Sample(samplerLinear, input.UV).rgb * 2.0f - 1.0f;
+    const float3 N = normalize(T * sampleN.x + B * sampleN.y + baseN * sampleN.z);
+    const float ndotl = max(dot(N, lightDir), 0.0f);
+    const float3 diffuse = (albedo / PI) * (lightColor * ndotl + ambient);
+
+    // blinn-phong highlight.
+    const float3 V = normalize(cameraPos - input.WorldPos);
+    const float3 H = normalize(lightDir + V);
+    const float specular = specularStrength * pow(max(dot(N, H), 0.0f), specularPower) * ndotl;
+
+    return float4(diffuse + lightColor * specular, 1.0f);
+}

@@ -1,9 +1,9 @@
 home Earth
 skybox resources/textures/skybox_stars.jpg
 
-body Sun radius 180 position 0 0 0 color 1 1 1 texture resources/textures/sun_albedo.jpg emissive
-body Earth radius 45 position 900 0 0 color 0.24 0.78 0.68 texture resources/textures/moon_albedo.png
-body Moon radius 15 position 744 0 208 color 0.8 0.8 0.85 texture resources/textures/moon_albedo.png
+body Sun radius 180 position -600 0 0 color 1 1 1 texture resources/textures/sun_albedo.jpg emissive
+body Earth radius 45 position 900 0 0 color 0.55 0.40 0.28 texture resources/textures/moon_albedo.png
+body Moon radius 35 position 870 100 190 color 0.8 0.8 0.85 texture resources/textures/moon_albedo.png normal resources/textures/moon_normal.png
 
 static_mesh body Earth count 28 seed 11 scale 0.01 model resources/models/acacia_003.gem texture resources/models/Textures/Textures1_alb.png
 static_mesh body Earth count 15 seed 28 scale 8 model resources/models/Bunny.gem texture resources/models/Textures/One_alb.png

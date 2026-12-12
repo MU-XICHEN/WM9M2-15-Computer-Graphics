@@ -53,6 +53,13 @@ namespace
         ps.updateConstant("specularPower", &specularPower);
     }
 
+    void setNormalLighting(const RenderItem &item, const Matrix &world, const FrameParams &frame)
+    {
+        setLighting(item, world, frame);
+        auto &ps = *item.material->ps;
+        ps.updateTexturePS("normalTex", item.normal->heapOffset());
+    }
+
     void setGrassWind(const RenderItem &item, const Matrix &world, const FrameParams &frame)
     {
         const float swayAmp = 0.18f;
@@ -103,6 +110,7 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
 SceneRenderer::SceneRenderer()
     : emissive_{RenderStage::Emissive, "CelestialEmissive", "lit_textured_vs.txt", "emissive_ps.txt", setEmissive},
       opaque_{RenderStage::Opaque, "OpaqueLit", "lit_textured_vs.txt", "lit_textured_ps.txt", setLighting},
+      normalMapped_{RenderStage::Opaque, "OpaqueNormal", "lit_normal_vs.txt", "lit_normal_ps.txt", setNormalLighting},
       grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt", setGrassWind},
       skybox_{RenderStage::Skybox, "Skybox", "skybox_vs.txt", "skybox_ps.txt", nullptr, {skyboxElements, 2}, {D3D12_CULL_MODE_NONE, D3D12_COMPARISON_FUNC_LESS_EQUAL, false}}
 {
@@ -117,6 +125,14 @@ bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelB
     Alder::Sphere sphere;
     if (!sphere.init(body.radius, 64, 96) || !addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath))
         return false;
+
+    if (!body.emissive && !desc.normalPath.empty())
+    {
+        item.normal = Alder::g_texture_manager.load(desc.normalPath);
+        if (!item.normal)
+            return false;
+        item.material = &normalMapped_;
+    }
 
     items_.push_back(std::move(item));
     return true;

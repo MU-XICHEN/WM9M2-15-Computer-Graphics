@@ -1,0 +1,34 @@
+cbuffer Transform : register(b0)
+{
+    row_major float4x4 world;
+    row_major float4x4 viewProj;
+};
+
+struct VS_INPUT
+{
+    float3 Pos : POSITION;
+    float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
+    float2 UV : TEXCOORD;
+};
+
+struct PS_INPUT
+{
+    float4 Pos : SV_POSITION;
+    float3 WorldPos : TEXCOORD1;
+    float3 Normal : NORMAL;
+    float4 Tangent : TANGENT;
+    float2 UV : TEXCOORD0;
+};
+
+PS_INPUT VS(VS_INPUT input)
+{
+    PS_INPUT output;
+    const float4 worldPos = mul(world, float4(input.Pos, 1.0f));
+    output.Pos = mul(viewProj, worldPos);
+    output.WorldPos = worldPos.xyz;
+    output.Normal = mul((float3x3)world, input.Normal);
+    output.Tangent = float4(mul((float3x3)world, input.Tangent.xyz), input.Tangent.w);
+    output.UV = input.UV;
+    return output;
+}

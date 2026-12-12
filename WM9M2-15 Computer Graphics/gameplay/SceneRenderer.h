@@ -53,6 +53,7 @@ struct RenderItem
     const CelestialBody *body = nullptr; // body items follow the same position used by the player.
     Vec4 tint = {1, 1, 1, 1};
     float phase = 0.0f;
+    const Alder::Texture *normal = nullptr;
 };
 
 class SceneRenderer
@@ -72,6 +73,7 @@ public:
 private:
     Material emissive_;
     Material opaque_;
+    Material normalMapped_;
     Material grass_;
     Material skybox_;
     std::vector<RenderItem> items_;

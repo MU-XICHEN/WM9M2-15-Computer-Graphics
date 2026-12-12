@@ -109,6 +109,8 @@ namespace
         {
             if (key == "texture")
                 fields >> body.texturePath;
+            else if (key == "normal")
+                fields >> body.normalPath;
             else if (key == "emissive")
                 body.emissive = true;
         }
