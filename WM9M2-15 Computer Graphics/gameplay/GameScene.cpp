@@ -17,6 +17,7 @@ public:
     {
         LevelLoader::LevelDesc level;
 
+        // load solar system level
         if (!LevelLoader::load("resources/levels/solar_system.lvl", level))
             return false;
 
@@ -25,32 +26,29 @@ public:
         for (const auto &desc : level.bodies)
         {
             auto &body = bodies_.emplace_back(desc.name, desc.radius, desc.position, desc.emissive);
-            if (!renderer_.addBody(body, desc))
+            if (!renderer_.addBody(desc))
                 return false;
             if (body.emissive)
                 sun_ = &body;
         }
 
-        // player and camera initialization
-        const CelestialBody *home = findBody(level.homeBody);
-        if (!home)
+        const CelestialBody *earth = findBody("Earth");
+        if (!earth)
             return false;
-        initPlayerAndCamera(*home, width, height);
 
-        // level objects
+        // start at the top of Earth facing -x, toward the sun in the main level.
+        player_.init(earth->position, earth->radius, kWorldUp, -kWorldRight);
+        initCamera(width, height);
+
+        // place level objects on the same surface.
+        renderer_.setObjectSurface(earth->position, earth->radius);
+
         using Type = LevelLoader::LevelObjectType;
         for (const auto &desc : level.objects)
         {
-            const CelestialBody *body = nullptr;
-            if (!desc.bodyName.empty())
-            {
-                body = findBody(desc.bodyName);
-                if (!body)
-                    return false;
-            }
             const bool solid = desc.type == Type::StaticMesh || desc.type == Type::Character;
             Alder::OBB bounds;
-            if (!renderer_.addObject(desc, body, solid ? &bounds : nullptr))
+            if (!renderer_.addObject(desc, solid ? &bounds : nullptr))
                 return false;
             if (solid)
                 obstacles_.push_back(bounds);
@@ -60,10 +58,7 @@ public:
         if (!initSkyBox(level))
             return false;
 
-        if (!renderer_.addCollisionBoxes(obstacles_))
-            return false;
-
-        Alder::g_pipeline.setClearColor(0.01f, 0.01f, 0.02f, 1.0f);
+        Alder::g_pipeline.setClearColor(0, 0, 0, 1.0f);
         return renderer_.init();
     }
 
@@ -78,7 +73,10 @@ public:
 
     void draw() const
     {
-        renderer_.draw({viewProj_, sun_->position, player_.eyePosition(), static_cast<float>(time_),
+        renderer_.draw({viewProj_,
+                        sun_->position,
+                        player_.eyePosition(),
+                        static_cast<float>(time_),
                         camera_.skyViewProjMatrix()});
     }
 
@@ -93,10 +91,8 @@ private:
         return nullptr;
     }
 
-    void initPlayerAndCamera(const CelestialBody &home, int width, int height)
+    void initCamera(int width, int height)
     {
-        // start at the top of the home body facing -x, toward the sun in the main level.
-        player_.init(home, kWorldUp, -kWorldRight);
         camera_.setPose(player_.eyePosition(), player_.viewForward(), player_.up());
 
         const float fov = 75.0f * std::numbers::pi_v<float> / 180.0f;

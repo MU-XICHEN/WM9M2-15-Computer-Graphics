@@ -6,13 +6,15 @@ namespace Alder
 {
     OBB OBB::fromBounds(const AABB &localBounds, const Matrix &world)
     {
+        // compute the local center and half-size of the bounding box.
         const Vec3 localCenter = (localBounds.min + localBounds.max) * 0.5f;
         const Vec3 localHalf = (localBounds.max - localBounds.min) * 0.5f;
 
-        // keep the model axes and apply their scale to the half-size.
+        // transform the local axes by the world matrix and extract their scale.
         const Vec3 x = world.mulVec(kWorldRight);
         const Vec3 y = world.mulVec(kWorldUp);
         const Vec3 z = world.mulVec(kWorldForward);
+        // extract the scale of each transformed axis.
         const Vec3 scale(x.length(), y.length(), z.length());
         return {world.mulPoint(localCenter), localHalf * scale, {x / scale.x, y / scale.y, z / scale.z}};
     }
@@ -27,7 +29,8 @@ namespace Alder
     bool OBB::overlaps(const OBB &other) const
     {
         const Vec3 offset = other.center - center;
-        const auto separates = [&](const Vec3 &axis) {
+        const auto separates = [&](const Vec3 &axis)
+        {
             const float distance = std::abs(Dot(offset, axis));
             return distance >= projectionRadius(axis) + other.projectionRadius(axis);
         };

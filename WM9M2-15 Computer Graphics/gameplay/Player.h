@@ -4,13 +4,11 @@
 
 #include "model/OBB.h"
 
-struct CelestialBody;
-
 class Player
 {
 public:
-    // initialize before updating; surfaceUp must be nonzero and the planet must outlive the player.
-    void init(const CelestialBody &planet, const Vec3 &surfaceUp = kWorldUp,
+    // initialize before updating; surfaceUp must be nonzero.
+    void init(const Vec3 &surfaceCenter, float surfaceRadius, const Vec3 &surfaceUp = kWorldUp,
               const Vec3 &forward = kWorldForward, float eyeHeight = 1.7f);
     void update(float dt, const std::vector<Alder::OBB> &obstacles = {});
 
@@ -26,7 +24,8 @@ private:
     void applyGravity(float dt, const std::vector<Alder::OBB> &obstacles);
     bool isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstacles) const;
 
-    const CelestialBody *planet_ = nullptr;
+    Vec3 surfaceCenter_;
+    float surfaceRadius_ = 0.0f;
     float eyeHeight_ = 1.7f;
 
     // world-space eye position and local tangent frame.

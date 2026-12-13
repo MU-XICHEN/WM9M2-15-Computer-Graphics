@@ -1,4 +1,3 @@
-#include <cmath>
 #include <fstream>
 #include <numbers>
 #include <optional>
@@ -7,7 +6,6 @@
 #include <utility>
 
 #include "LevelLoader.h"
-#include "CelestialBody.h"
 
 namespace
 {
@@ -18,7 +16,7 @@ namespace
 
     void stripComment(std::string &line);
     void parseBody(std::istream &fields, LevelBodyDesc &body);
-    void parseObject(std::istream &fields, const std::string &type, std::vector<LevelObjectDesc> &objects);
+    bool parseObject(std::istream &fields, const std::string &type, std::vector<LevelObjectDesc> &objects);
 }
 
 // LevelLoader implementation.
@@ -42,30 +40,22 @@ bool LevelLoader::load(const std::string &filename, LevelDesc &level)
         if (!(fields >> key))
             continue;
 
-        if (key == "home")
-            fields >> level.homeBody;
-        else if (key == "skybox")
+        if (key == "skybox")
             fields >> level.skyboxPath;
         else if (key == "body")
             parseBody(fields, level.bodies.emplace_back());
-        else
-            parseObject(fields, key, level.objects);
+        else if (!parseObject(fields, key, level.objects))
+            return false;
     }
 
     return true;
 }
 
 // LevelObjectDesc
-Matrix LevelLoader::LevelObjectDesc::worldMatrix() const
-{
-    return Matrix::translation(position) * Matrix::rotationZ(rotation.z) * Matrix::rotationY(rotation.y) *
-           Matrix::rotationX(rotation.x) * Matrix::scaling(scale);
-}
-
-Matrix LevelLoader::LevelObjectDesc::surfaceWorldMatrix(const CelestialBody &body) const
+Matrix LevelLoader::LevelObjectDesc::surfaceWorldMatrix(const Vec3 &center, float radius) const
 {
     const Vec3 up = surfaceDir.normalize();
-    const Vec3 pos = body.position + up * (body.radius + height);
+    const Vec3 pos = center + up * (radius + height);
 
     const Vec3 right = Cross(up, kWorldForward).normalize();
     const Vec3 forward = Cross(right, up);
@@ -104,22 +94,6 @@ namespace
             else if (key == "emissive")
                 body.emissive = true;
         }
-    }
-
-    LevelObjectType parseType(const std::string &key)
-    {
-        if (key == "cube")
-            return LevelObjectType::Cube;
-        if (key == "sphere")
-            return LevelObjectType::Sphere;
-        if (key == "static_mesh")
-            return LevelObjectType::StaticMesh;
-        if (key == "grass")
-            return LevelObjectType::Grass;
-        if (key == "character")
-            return LevelObjectType::Character;
-
-        return LevelObjectType::Plane;
     }
 
     void parseSurfacePlacement(std::istream &fields, LevelObjectDesc &object)
@@ -186,50 +160,47 @@ namespace
         }
 
         std::mt19937 rng(seed ? *seed : std::random_device{}());
-        std::uniform_real_distribution<float> upDist(-1.0f, 1.0f);
-        std::uniform_real_distribution<float> angleDist(0.0f, 2.0f * std::numbers::pi_v<float>);
+        std::normal_distribution<float> normalDist(0.0f, 1.0f);
+        std::uniform_real_distribution<float> yawDist(0.0f, 2.0f * std::numbers::pi_v<float>);
         std::uniform_real_distribution<float> scaleDist(minScale, maxScale);
 
         for (int i = 0; i < count; ++i)
         {
-            const float up = upDist(rng);
-            const float theta = angleDist(rng);
-            const float r = std::sqrt(1.0f - up * up);
-            object.surfaceDir = {r * std::cos(theta), up, r * std::sin(theta)};
-            object.yaw = angleDist(rng);
+            // normalizing a 3d standard normal vector gives a uniform direction on the unit sphere.
+            const Vec3 dir{normalDist(rng), normalDist(rng), normalDist(rng)};
+            object.surfaceDir = dir.normalize();
+            object.yaw = yawDist(rng);
             const float scale = scaleDist(rng);
             object.scale = {scale, scale, scale};
             objects.push_back(object);
         }
     }
 
-    void parseObject(std::istream &fields, const std::string &type, std::vector<LevelObjectDesc> &objects)
+    bool parseObject(std::istream &fields, const std::string &type, std::vector<LevelObjectDesc> &objects)
     {
         LevelObjectDesc object;
-        object.type = parseType(type);
+        if (type == "grass")
+            object.type = LevelObjectType::Grass;
+        else if (type == "character")
+            object.type = LevelObjectType::Character;
+        else if (type != "static_mesh")
+            return false;
 
         std::string key;
         fields >> key;
-        if (key == "body")
+        if (key == "count")
         {
-            fields >> object.bodyName >> key;
-            if (key == "count")
-            {
-                parseScatter(fields, object, objects);
-                return;
-            }
-            parseSurfacePlacement(fields, object);
+            parseScatter(fields, object, objects);
+            return true;
         }
-        else
-        {
-            readVec3(fields, object.position);
-            readVec3(fields >> key, object.rotation);
-            readVec3(fields >> key, object.scale);
-        }
+        if (key != "dir")
+            return false;
 
+        parseSurfacePlacement(fields, object);
         while (fields >> key)
             parseAsset(fields, key, object);
 
         objects.push_back(std::move(object));
+        return true;
     }
 }

@@ -3,7 +3,6 @@
 #include <utility>
 
 #include "SceneRenderer.h"
-#include "CelestialBody.h"
 #include "model/ProceduralGeometry.h"
 #include "pipeline/Pipeline.h"
 #include "pipeline/PSOManager.h"
@@ -29,15 +28,15 @@ namespace
         return true;
     }
 
-    void setColour(const RenderItem &item, const Vec3 &, const FrameParams &)
+    void setColour(const RenderItem &item, const FrameParams &)
     {
         item.material->ps->updateConstant("colour", item.tint.v);
     }
 
-    void setLighting(const RenderItem &item, const Vec3 &lightOrigin, const FrameParams &frame)
+    void setLighting(const RenderItem &item, const FrameParams &frame)
     {
         // approximate sunlight with one direction per mesh or instance batch.
-        const Vec3 lightDir = (frame.sunPos - lightOrigin).normalize();
+        const Vec3 lightDir = (frame.sunPos - item.origin).normalize();
         const Vec3 lightColor(3.0f, 2.85f, 2.7f);
         const Vec3 ambient(0.45f, 0.45f, 0.45f);
         const float specularStrength = 0.12f;
@@ -53,14 +52,14 @@ namespace
         ps.updateConstant("specularPower", &specularPower);
     }
 
-    void setNormalLighting(const RenderItem &item, const Vec3 &lightOrigin, const FrameParams &frame)
+    void setNormalLighting(const RenderItem &item, const FrameParams &frame)
     {
-        setLighting(item, lightOrigin, frame);
+        setLighting(item, frame);
         auto &ps = *item.material->ps;
         ps.updateTexturePS("normalTex", item.normal->heapOffset());
     }
 
-    void setGrassWind(const RenderItem &item, const Vec3 &lightOrigin, const FrameParams &frame)
+    void setGrassWind(const RenderItem &item, const FrameParams &frame)
     {
         const float swayAmp = 0.18f;
         const float swaySpeed = 2.0f;
@@ -71,7 +70,7 @@ namespace
         vs.updateConstant("swayAmp", &swayAmp);
         vs.updateConstant("swaySpeed", &swaySpeed);
         vs.updateConstant("windDir", windDir.v);
-        setLighting(item, lightOrigin, frame);
+        setLighting(item, frame);
     }
 }
 
@@ -102,12 +101,11 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
         }
         else if (!item.mesh.isInstanced())
         {
-            const Matrix world = Matrix::translation(item.body->position);
+            const Matrix world = Matrix::translation(item.origin);
             vs->updateConstant("world", &world);
         }
         vs->updateConstant("viewProj", &frame.viewProj);
-        const Vec3 &lightOrigin = item.body ? item.body->position : item.lightOrigin;
-        setParams(item, lightOrigin, frame);
+        setParams(item, frame);
     }
 
     // apply advances each shader's constant buffer ring for the next item.
@@ -126,23 +124,21 @@ SceneRenderer::SceneRenderer()
       grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt",
              setGrassWind, Alder::VertexLayoutCache::getInstancedLayout()},
       skybox_{RenderStage::Skybox, "Skybox", "skybox_vs.txt", "skybox_ps.txt", nullptr, {skyboxElements, 2}, {D3D12_CULL_MODE_NONE, D3D12_COMPARISON_FUNC_LESS_EQUAL, false}},
-      collisionBoxes_{RenderStage::CollisionBoxes, "CollisionBoxes", "lit_instanced_vs.txt", "solid_colour_ps.txt",
-                      setColour, Alder::VertexLayoutCache::getInstancedLayout(),
-                      {D3D12_CULL_MODE_BACK, D3D12_COMPARISON_FUNC_LESS, false, Alder::BlendMode::Alpha}}
+      collisionBoxes_{RenderStage::CollisionBoxes, "CollisionBoxes", "lit_instanced_vs.txt", "solid_colour_ps.txt", setColour, Alder::VertexLayoutCache::getInstancedLayout(), {D3D12_CULL_MODE_BACK, D3D12_COMPARISON_FUNC_LESS, false, Alder::BlendMode::Alpha}}
 {
 }
 
-bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelBodyDesc &desc)
+bool SceneRenderer::addBody(const LevelLoader::LevelBodyDesc &desc)
 {
-    RenderItem item{body.emissive ? &emissive_ : &opaque_};
-    item.body = &body;
+    RenderItem item{desc.emissive ? &emissive_ : &opaque_};
+    item.origin = desc.position;
     item.tint = Vec4(desc.colour, 1);
 
     Alder::Sphere sphere;
-    if (!sphere.init(body.radius, 64, 96) || !addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath))
+    if (!sphere.init(desc.radius, 64, 96) || !addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath))
         return false;
 
-    if (!body.emissive && !desc.normalPath.empty())
+    if (!desc.emissive && !desc.normalPath.empty())
     {
         item.normal = Alder::g_texture_manager.load(desc.normalPath);
         if (!item.normal)
@@ -154,50 +150,39 @@ bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelB
     return true;
 }
 
-bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body,
-                              Alder::OBB *worldBounds)
+void SceneRenderer::setObjectSurface(const Vec3 &center, float radius)
 {
-    using Type = LevelLoader::LevelObjectType;
-    // all surface objects use yaw around their local radial up.
-    const Matrix world = body ? desc.surfaceWorldMatrix(*body) : desc.worldMatrix();
-    if (desc.type == Type::Character)
-    {
-        RenderItem item{&animated_};
-        item.character = std::make_unique<AnimatedCharacter>();
-        if (!item.character->init(desc.modelPath, desc.texturePath, world))
-            return false;
+    surfaceCenter_ = center;
+    surfaceRadius_ = radius;
+}
 
-        if (worldBounds)
-            *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(item.character->localBounds()), world);
-        item.lightOrigin = world.mulPoint(Vec3());
-        items_.push_back(std::move(item));
-        return true;
-    }
-
-    const bool isGrass = desc.type == Type::Grass;
-    if (!isGrass && desc.type != Type::StaticMesh)
+bool SceneRenderer::addCharacter(const LevelLoader::LevelObjectDesc &desc, const Matrix &world, Alder::OBB *worldBounds)
+{
+    RenderItem item{&animated_};
+    item.character = std::make_unique<AnimatedCharacter>();
+    if (!item.character->init(desc.modelPath, desc.texturePath, world))
         return false;
 
-    Material *material = isGrass ? &grass_ : &instancedOpaque_;
-    const Alder::MeshInstance instance{world, isGrass ? nextGrassPhase_++ : 0.0f};
+    if (worldBounds)
+        *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(item.character->localBounds()), world);
+    item.origin = world.mulPoint(Vec3());
+    items_.push_back(std::move(item));
+    return true;
+}
 
-    // share geometry and lighting among matching objects on the same body.
+SceneRenderer::InstanceBatch *SceneRenderer::findOrCreateBatch(const LevelLoader::LevelObjectDesc &desc, Material *material)
+{
+    // share geometry and lighting among matching surface objects.
     for (auto &batch : batches_)
     {
-        if (batch.item.material == material && batch.item.body == body &&
+        if (batch.item.material == material &&
             batch.modelPath == desc.modelPath && batch.texturePath == desc.texturePath)
-        {
-            if (worldBounds && !isGrass)
-                *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(batch.item.mesh.localBounds()), world);
-            batch.instances.push_back(instance);
-            return true;
-        }
+            return &batch;
     }
 
     RenderItem item{material};
-    item.body = body;
-    item.lightOrigin = world.mulPoint(Vec3());
-    if (isGrass)
+    item.origin = surfaceCenter_;
+    if (desc.type == LevelLoader::LevelObjectType::Grass)
     {
         if (!planeMesh_.vertexBuffer)
         {
@@ -206,14 +191,35 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const Ce
             planeMesh_ = plane.mesh();
         }
         if (!addTexturedMesh(item.mesh, planeMesh_, desc.texturePath))
-            return false;
+            return nullptr;
     }
     else if (!item.mesh.load(desc.modelPath, desc.texturePath))
+        return nullptr;
+
+    batches_.push_back({std::move(item), desc.modelPath, desc.texturePath, {}});
+    return &batches_.back();
+}
+
+bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB *worldBounds)
+{
+    using Type = LevelLoader::LevelObjectType;
+    // all surface objects use yaw around their local radial up.
+    const Matrix world = desc.surfaceWorldMatrix(surfaceCenter_, surfaceRadius_);
+    if (desc.type == Type::Character)
+        return addCharacter(desc, world, worldBounds);
+
+    if (desc.type != Type::Grass && desc.type != Type::StaticMesh)
+        return false;
+
+    const bool isGrass = desc.type == Type::Grass;
+    Material *material = isGrass ? &grass_ : &instancedOpaque_;
+    InstanceBatch *batch = findOrCreateBatch(desc, material);
+    if (!batch)
         return false;
 
     if (worldBounds && !isGrass)
-        *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(item.mesh.localBounds()), world);
-    batches_.push_back({std::move(item), desc.modelPath, desc.texturePath, {instance}});
+        *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(batch->item.mesh.localBounds()), world);
+    batch->instances.push_back({world, isGrass ? nextGrassPhase_++ : 0.0f});
     return true;
 }
 
@@ -293,12 +299,11 @@ void SceneRenderer::draw(const FrameParams &frame) const
     const Material *bound = nullptr;
     for (const auto &item : items_)
     {
-        if (item.material != bound)
-        {
-            bound = item.material;
-            Alder::g_pso_manager.bind(bound->psoName);
-        }
+        bound = item.material;
+        Alder::g_pso_manager.bind(bound->psoName);
+
         bound->apply(item, frame);
+
         if (item.character)
             item.character->draw(*bound->ps);
         else if (bound->stage == RenderStage::CollisionBoxes)

@@ -3,7 +3,6 @@
 #include <numbers>
 
 #include "Player.h"
-#include "CelestialBody.h"
 #include "window/Window.h"
 
 namespace
@@ -16,14 +15,16 @@ namespace
     const float pitchLimit = 85.0f * std::numbers::pi_v<float> / 180.0f;
 }
 
-void Player::init(const CelestialBody &planet, const Vec3 &surfaceUp, const Vec3 &forward, float eyeHeight)
+void Player::init(const Vec3 &surfaceCenter, float surfaceRadius, const Vec3 &surfaceUp,
+                  const Vec3 &forward, float eyeHeight)
 {
-    planet_ = &planet;
+    surfaceCenter_ = surfaceCenter;
+    surfaceRadius_ = surfaceRadius;
     eyeHeight_ = eyeHeight;
 
     // place the eye along the outward surface normal above the planet radius.
     up_ = surfaceUp.normalize();
-    position_ = planet.position + up_ * (planet.radius + eyeHeight_);
+    position_ = surfaceCenter_ + up_ * (surfaceRadius_ + eyeHeight_);
     forward_ = (forward - up_ * Dot(forward, up_)).normalize(); // make sure Dot(forward_, up_) == 0
     bodyRight_ = Cross(up_, forward_).normalize();
 
@@ -90,12 +91,12 @@ void Player::moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles)
         const Vec3 movementOffset = movementDir * (walkSpeed * dt);
 
         // previousOffsetDir points from the planet's center to the player's current position
-        const Vec3 previousOffsetDir = position_ - planet_->position;
+        const Vec3 previousOffsetDir = position_ - surfaceCenter_;
         // currentOffsetDir is the result of moving the previous offset in the tangent plane by the movement direction.
         const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
 
         // restore the length of the offset to previousOffsetDir's length.
-        const Vec3 nextPos = planet_->position + currentOffsetDir.normalize() * previousOffsetDir.length();
+        const Vec3 nextPos = surfaceCenter_ + currentOffsetDir.normalize() * previousOffsetDir.length();
         if (!isBlocked(nextPos, obstacles))
             position_ = nextPos;
     }
@@ -104,7 +105,7 @@ void Player::moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles)
 void Player::alignTangentFrame()
 {
     // after moveOnSurface, up_ and forward_ might changed, so synchronize them.
-    up_ = (position_ - planet_->position).normalize();            // make sure up_ points away from the planet's center
+    up_ = (position_ - surfaceCenter_).normalize();               // make sure up_ points away from the planet's center
     forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize(); // make sure forward is tangent to the surface
     bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 }
@@ -112,8 +113,8 @@ void Player::alignTangentFrame()
 void Player::applyGravity(float dt, const std::vector<Alder::OBB> &obstacles)
 {
     // the start distance from the planet's surface at eye height.
-    const float surfaceDistance = planet_->radius + eyeHeight_;
-    const float currentDistance = (position_ - planet_->position).length();
+    const float surfaceDistance = surfaceRadius_ + eyeHeight_;
+    const float currentDistance = (position_ - surfaceCenter_).length();
 
     // check for support each frame so stepping off a mesh starts a fall.
     radialVelocity_ -= gravity * dt;
@@ -122,7 +123,7 @@ void Player::applyGravity(float dt, const std::vector<Alder::OBB> &obstacles)
     if (onSurface)
         nextDistance = surfaceDistance;
 
-    const Vec3 nextPos = planet_->position + up_ * nextDistance;
+    const Vec3 nextPos = surfaceCenter_ + up_ * nextDistance;
     if (isBlocked(nextPos, obstacles))
     {
         // an obstacle below acts as a floor, while one above stops the jump.
@@ -140,7 +141,7 @@ void Player::applyGravity(float dt, const std::vector<Alder::OBB> &obstacles)
 bool Player::isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstacles) const
 {
     // place the box between the feet and just above the eye, along the local up.
-    const Vec3 up = (eyePos - planet_->position).normalize();
+    const Vec3 up = (eyePos - surfaceCenter_).normalize();
     const Vec3 right = (bodyRight_ - up * Dot(bodyRight_, up)).normalize();
     const Vec3 forward = Cross(right, up);
     const float halfHeight = (eyeHeight_ + playerRadius) * 0.5f;

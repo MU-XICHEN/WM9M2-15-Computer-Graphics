@@ -6,8 +6,6 @@
 
 #include "model/AABB.h"
 
-struct CelestialBody;
-
 struct LevelLoader
 {
 
@@ -17,9 +15,6 @@ struct LevelLoader
 
     enum class LevelObjectType
     {
-        Plane,
-        Cube,
-        Sphere,
         StaticMesh,
         Grass,
         Character
@@ -38,20 +33,15 @@ struct LevelLoader
 
     struct LevelObjectDesc
     {
-        Matrix worldMatrix() const;
+        Matrix surfaceWorldMatrix(const Vec3 &center, float radius) const;
 
-        Matrix surfaceWorldMatrix(const CelestialBody &bodyr) const;
-
-        LevelObjectType type = LevelObjectType::Plane;
-        Vec3 position;
-        Vec3 rotation;
+        LevelObjectType type = LevelObjectType::StaticMesh;
         Vec3 scale = {1, 1, 1};
         std::string modelPath;
         std::string texturePath;
         std::optional<Alder::AABB> localCollider; // model-space collision box override.
 
-        // an empty body name selects world-space placement.
-        std::string bodyName;
+        // radial direction from the center of the placement surface.
         Vec3 surfaceDir;
         float height = 0.0f;
         float yaw = 0.0f;
@@ -59,7 +49,6 @@ struct LevelLoader
 
     struct LevelDesc
     {
-        std::string homeBody = "Earth";
         std::vector<LevelBodyDesc> bodies;
         std::vector<LevelObjectDesc> objects;
         std::string skyboxPath;

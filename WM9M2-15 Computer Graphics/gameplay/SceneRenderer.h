@@ -36,7 +36,7 @@ struct Material
     std::string psoName;
     const char *vsFile;
     const char *psFile;
-    void (*setParams)(const RenderItem &, const Vec3 &, const FrameParams &);
+    void (*setParams)(const RenderItem &, const FrameParams &);
     D3D12_INPUT_LAYOUT_DESC layout = Alder::VertexLayoutCache::getStaticLayout();
     Alder::PSOState psoState = {};
 
@@ -51,8 +51,7 @@ struct RenderItem
 {
     Material *material;
     Alder::StaticMesh mesh; // each submesh carries its own albedo.
-    const CelestialBody *body = nullptr; // body items follow the same position used by the player.
-    Vec3 lightOrigin; // used by batches placed directly in world space.
+    Vec3 origin; // world origin for individual meshes, shared lighting origin for batches.
     Vec4 tint = {1, 1, 1, 1};
     const Alder::Texture *normal = nullptr;
     std::unique_ptr<AnimatedCharacter> character;
@@ -64,11 +63,9 @@ public:
     SceneRenderer();
     SceneRenderer(const SceneRenderer &) = delete;
     SceneRenderer &operator=(const SceneRenderer &) = delete;
-    bool addBody(const CelestialBody &body,
-                 const LevelLoader::LevelBodyDesc &desc);
-
-    bool addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body,
-                   Alder::OBB *worldBounds = nullptr);
+    bool addBody(const LevelLoader::LevelBodyDesc &desc);
+    void setObjectSurface(const Vec3 &center, float radius);
+    bool addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB *worldBounds = nullptr);
     bool addSkybox(const std::string &path);
     bool addCollisionBoxes(const std::vector<Alder::OBB> &bounds);
     bool init();
@@ -84,6 +81,9 @@ private:
         std::vector<Alder::MeshInstance> instances;
     };
 
+    bool addCharacter(const LevelLoader::LevelObjectDesc &desc, const Matrix &world, Alder::OBB *worldBounds);
+    InstanceBatch *findOrCreateBatch(const LevelLoader::LevelObjectDesc &desc, Material *material);
+
     Material emissive_;
     Material opaque_;
     Material instancedOpaque_;
@@ -95,5 +95,7 @@ private:
     std::vector<RenderItem> items_;
     Alder::Mesh planeMesh_;
     std::vector<InstanceBatch> batches_;
+    Vec3 surfaceCenter_;
+    float surfaceRadius_ = 0.0f;
     float nextGrassPhase_ = 0.0f;
 };
