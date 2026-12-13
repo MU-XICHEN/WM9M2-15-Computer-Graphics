@@ -40,7 +40,7 @@ public:
         player_.init(earth->position, earth->radius, kWorldUp, -kWorldRight);
         initCamera(width, height);
 
-        // place level objects on the same surface.
+        // place level objects on the same surface and collect solid colliders.
         renderer_.setObjectSurface(earth->position, earth->radius);
 
         using Type = LevelLoader::LevelObjectType;
@@ -58,12 +58,14 @@ public:
         if (!initSkyBox(level))
             return false;
 
+        // set clear color and finish renderer setup.
         Alder::g_pipeline.setClearColor(0, 0, 0, 1.0f);
         return renderer_.init();
     }
 
     void update(float dt, double totalTime)
     {
+        // update player, characters, and camera matrices.
         time_ = totalTime;
         player_.update(dt, obstacles_);
         renderer_.updateCharacters(dt, player_.eyePosition());

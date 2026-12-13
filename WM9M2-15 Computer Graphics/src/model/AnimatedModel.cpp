@@ -71,6 +71,7 @@ namespace Alder
         if (!std::filesystem::is_regular_file(filename))
             return false;
 
+        // load meshes and animation data from the GEM file.
         GEMLoader::GEMModelLoader loader;
         if (!loader.isAnimatedModel(filename))
             return false;
@@ -81,6 +82,7 @@ namespace Alder
         if (gemMeshes.empty() || animation->bones.size() > kMaxBones)
             return false;
 
+        // build GPU submeshes, load textures, and compute local bounds.
         std::vector<Submesh> submeshes;
         AABB bounds;
         submeshes.reserve(gemMeshes.size());
@@ -108,6 +110,7 @@ namespace Alder
             submesh.albedo = albedo;
         }
 
+        // save loaded data once all submeshes succeed.
         animation_ = std::move(animation);
         submeshes_ = std::move(submeshes);
         localBounds_ = bounds;

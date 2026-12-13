@@ -97,6 +97,7 @@ namespace Alder
         vertices.reserve((static_cast<size_t>(rings) + 1) * stride);
         indices.reserve(6ull * (rings - 1) * segments);
 
+        // generate sphere vertices by latitude and longitude.
         for (int lat = 0; lat <= rings; ++lat)
         {
             const float v = static_cast<float>(lat) / rings;
@@ -117,6 +118,7 @@ namespace Alder
             }
         }
 
+        // build triangle indices between neighboring rings.
         for (int lat = 0; lat < rings; ++lat)
         {
             for (int lon = 0; lon < segments; ++lon)
@@ -132,6 +134,7 @@ namespace Alder
             }
         }
 
+        // upload sphere mesh to GPU.
         Mesh mesh;
         mesh.init(vertices.data(), sizeof(STATIC_VERTEX), static_cast<int>(vertices.size()),
                   indices.data(), static_cast<int>(indices.size()));

@@ -9,6 +9,7 @@ namespace
 
 void AnimationController::update(float dt, bool playerNear, float roarDuration)
 {
+    // return to idle after the roar clip finishes.
     time_ += dt;
     if (state_ == State::Roar && time_ >= roarDuration)
     {
@@ -32,6 +33,7 @@ const std::string &AnimationController::clip() const
 
 bool AnimatedCharacter::init(const std::string &modelPath, const std::string &texturePath, const Matrix &world)
 {
+    // load model and verify required animation clips exist.
     if (!model_.load(modelPath, texturePath))
         return false;
 
@@ -39,6 +41,7 @@ bool AnimatedCharacter::init(const std::string &modelPath, const std::string &te
     if (roarDuration_ == 0.0f || model_.duration(kIdleClip) == 0.0f)
         return false;
 
+    // save world transform and sample the starting pose.
     world_ = world;
     pos_ = world.mulPoint(Vec3());
     animation_ = AnimationController{};
@@ -48,6 +51,7 @@ bool AnimatedCharacter::init(const std::string &modelPath, const std::string &te
 
 void AnimatedCharacter::update(float dt, const Vec3 &playerPos)
 {
+    // trigger roar when player is close, then update pose.
     const bool playerNear = (playerPos - pos_).lengthSquared() < kRoarDistance * kRoarDistance;
     animation_.update(dt, playerNear, roarDuration_);
     model_.samplePose(animation_.clip(), animation_.time());

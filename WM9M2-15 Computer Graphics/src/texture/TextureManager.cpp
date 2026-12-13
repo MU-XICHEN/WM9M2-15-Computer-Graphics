@@ -25,11 +25,13 @@ namespace Alder
 
     const Texture *TextureManager::load(const std::string &filename)
     {
+        // return cached texture if already loaded.
         if (const Texture *texture = find(filename))
         {
             return texture;
         }
 
+        // load from disk and store in cache.
         Texture texture;
         if (!texture.load(filename))
         {

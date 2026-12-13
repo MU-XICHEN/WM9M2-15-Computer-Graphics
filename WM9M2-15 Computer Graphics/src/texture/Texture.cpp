@@ -9,6 +9,7 @@ namespace Alder
 {
     bool Texture::load(const std::string &filename)
     {
+        // load pixel data from disk.
         ImageData image(filename);
 
         if (!image.pixels)
@@ -16,6 +17,7 @@ namespace Alder
             return false;
         }
 
+        // create the 2d texture resource on GPU memory.
         D3D12_HEAP_PROPERTIES heapProps = {};
         heapProps.Type = D3D12_HEAP_TYPE_DEFAULT;
         heapProps.CreationNodeMask = 1;
@@ -42,6 +44,7 @@ namespace Alder
             return false;
         }
 
+        // query GPU row layout for texture upload.
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
         UINT numRows = 0;
         UINT64 rowSizeInBytes = 0;

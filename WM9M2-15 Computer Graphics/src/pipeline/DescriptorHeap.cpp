@@ -6,6 +6,7 @@ namespace Alder
 {
     void DescriptorHeap::init(ID3D12Device *device, unsigned int numDescriptors)
     {
+        // create shader-visible descriptor heap and cache start handles.
         D3D12_DESCRIPTOR_HEAP_DESC desc = {};
         desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         desc.NumDescriptors = numDescriptors;

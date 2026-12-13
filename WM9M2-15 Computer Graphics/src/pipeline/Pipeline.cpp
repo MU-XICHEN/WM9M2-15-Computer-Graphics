@@ -246,6 +246,7 @@ namespace Alder
             depthClearValue.DepthStencil.Depth = 1.0f;
             depthClearValue.DepthStencil.Stencil = 0;
 
+            // allocate depth texture in GPU memory and bind its view.
             D3D12_HEAP_PROPERTIES heapprops = {};
             /**
              * TYPE_DEFAULT(VRAM): GPU local memory, optimal for GPU access.
@@ -297,6 +298,7 @@ namespace Alder
 
         void initRootSignature()
         {
+            // reserve root slots for vertex and pixel constant buffers.
             unsigned int slotCount = CB_VS_SLOT_COUNT + CB_PS_SLOT_COUNT + SRV_TABLE_SLOT_COUNT;
             std::vector<D3D12_ROOT_PARAMETER> parameters(slotCount);
 
@@ -349,6 +351,7 @@ namespace Alder
             staticSampler.RegisterSpace = 0;
             staticSampler.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 
+            // serialize and create the root signature.
             D3D12_ROOT_SIGNATURE_DESC desc = {};
             desc.NumParameters = slotCount;
             desc.pParameters = parameters.data();
@@ -527,6 +530,7 @@ namespace Alder
 
         void beginRenderPass()
         {
+            // set viewport, scissor rect, root signature, and texture heap.
             getCommandList()->RSSetViewports(1, &viewport_);
             getCommandList()->RSSetScissorRects(1, &scissorRect_);
             getCommandList()->SetGraphicsRootSignature(rootSignature_.Get());

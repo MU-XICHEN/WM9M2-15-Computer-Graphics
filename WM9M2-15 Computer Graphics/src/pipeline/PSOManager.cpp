@@ -33,6 +33,7 @@ namespace Alder
                                D3D12_INPUT_LAYOUT_DESC layout,
                                const PSOState &state)
     {
+        // skip if this pipeline state is already cached.
         if (impl_->psos_.find(name) != impl_->psos_.end())
         {
             return;
@@ -99,6 +100,7 @@ namespace Alder
         }
         plDesc.BlendState = blendDesc;
 
+        // set output formats and create the graphics pso.
         plDesc.SampleMask = UINT_MAX;
         plDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
         plDesc.NumRenderTargets = 1;

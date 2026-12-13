@@ -43,6 +43,7 @@ namespace Alder
     void Mesh::init(const void *vertices, int vertexSizeInBytes, int numVertices,
                     const unsigned int *indices, int numIndices)
     {
+        // create and upload vertex buffer.
         const auto vertexDataSize = static_cast<unsigned int>(numVertices * vertexSizeInBytes);
         createBuffer(vertexDataSize, vertexBuffer.ReleaseAndGetAddressOf());
         g_pipeline.uploadResource(vertexBuffer.Get(), vertices, vertexDataSize,
@@ -52,6 +53,7 @@ namespace Alder
         vbView.StrideInBytes = vertexSizeInBytes;
         vbView.SizeInBytes = vertexDataSize;
 
+        // create and upload index buffer.
         const auto indexDataSize = static_cast<unsigned int>(numIndices * sizeof(unsigned int));
         createBuffer(indexDataSize, indexBuffer.ReleaseAndGetAddressOf());
         g_pipeline.uploadResource(indexBuffer.Get(), indices, indexDataSize,
@@ -77,6 +79,7 @@ namespace Alder
         if (!std::filesystem::is_regular_file(filename))
             return false;
 
+        // read mesh data from the GEM file.
         GEMLoader::GEMModelLoader loader;
         std::vector<GEMLoader::GEMMesh> gemMeshes;
         loader.load(filename, gemMeshes);
@@ -105,6 +108,7 @@ namespace Alder
             if (!albedo)
                 return false;
 
+            // convert vertices and expand local bounds.
             std::vector<STATIC_VERTEX> vertices;
             vertices.reserve(gemMesh.verticesStatic.size());
             for (const auto &v : gemMesh.verticesStatic)
@@ -118,6 +122,7 @@ namespace Alder
                                     .tv = v.v});
             }
 
+            // upload submesh buffers to GPU.
             auto &submesh = submeshes.emplace_back();
             submesh.mesh.init(vertices, gemMesh.indices);
             submesh.albedo = albedo;
@@ -135,6 +140,7 @@ namespace Alder
 
     bool StaticMesh::setInstances(const std::vector<MeshInstance> &instances)
     {
+        // create GPU buffer and upload per-instance data.
         const auto size = static_cast<unsigned int>(instances.size() * sizeof(MeshInstance));
         ComPtr<ID3D12Resource> buffer;
         if (FAILED(createBuffer(size, buffer.GetAddressOf())))

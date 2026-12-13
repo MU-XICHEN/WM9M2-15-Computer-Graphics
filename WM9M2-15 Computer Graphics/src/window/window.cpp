@@ -232,6 +232,7 @@ namespace Alder
         wc.cbSize = sizeof(WNDCLASSEX);
         impl_->classRegistered_ = RegisterClassEx(&wc) != 0;
 
+        // compute outer window size and create the window.
         DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
         RECT windowRect = {0, 0, static_cast<LONG>(windowWidth), static_cast<LONG>(windowHeight)};
         AdjustWindowRect(&windowRect, WS_OVERLAPPEDWINDOW, FALSE);
@@ -250,6 +251,7 @@ namespace Alder
             impl_->hInstance_,
             NULL);
 
+        // focus the window and lock the cursor for camera look.
         if (impl_->hwnd_)
         {
             SetFocus(impl_->hwnd_);

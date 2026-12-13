@@ -94,6 +94,7 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
         vs->updateConstant("skyViewProj", &frame.skyViewProj);
     else
     {
+        // send per-object transforms and material constants.
         if (item.character)
         {
             vs->updateConstant("world", &item.character->world());
@@ -134,10 +135,12 @@ bool SceneRenderer::addBody(const LevelLoader::LevelBodyDesc &desc)
     item.origin = desc.position;
     item.tint = Vec4(desc.colour, 1);
 
+    // build sphere mesh and load base texture.
     Alder::Sphere sphere;
     if (!sphere.init(desc.radius, 64, 96) || !addTexturedMesh(item.mesh, sphere.mesh(), desc.texturePath))
         return false;
 
+    // load normal map for non-emissive bodies if provided.
     if (!desc.emissive && !desc.normalPath.empty())
     {
         item.normal = Alder::g_texture_manager.load(desc.normalPath);
@@ -180,6 +183,7 @@ SceneRenderer::InstanceBatch *SceneRenderer::findOrCreateBatch(const LevelLoader
             return &batch;
     }
 
+    // create a new batch and load its geometry.
     RenderItem item{material};
     item.origin = surfaceCenter_;
     if (desc.type == LevelLoader::LevelObjectType::Grass)
@@ -211,6 +215,7 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::O
     if (desc.type != Type::Grass && desc.type != Type::StaticMesh)
         return false;
 
+    // batch grass and static meshes as instances.
     const bool isGrass = desc.type == Type::Grass;
     Material *material = isGrass ? &grass_ : &instancedOpaque_;
     InstanceBatch *batch = findOrCreateBatch(desc, material);
@@ -271,11 +276,13 @@ bool SceneRenderer::init()
         items_.push_back(std::move(batch.item));
     batches_.clear();
 
+    // sort items by render stage.
     std::sort(items_.begin(), items_.end(),
               [](const RenderItem &a,
                  const RenderItem &b)
               { return a.material->stage < b.material->stage; });
 
+    // init shaders and pipeline states for all used materials.
     for (const auto &item : items_)
     {
         if (!item.material->init())
@@ -296,6 +303,7 @@ void SceneRenderer::updateCharacters(float dt, const Vec3 &playerPos)
 void SceneRenderer::draw(const FrameParams &frame) const
 {
     Alder::g_pipeline.beginRenderPass();
+    // bind pipeline, update shader constants, and draw each item.
     const Material *bound = nullptr;
     for (const auto &item : items_)
     {

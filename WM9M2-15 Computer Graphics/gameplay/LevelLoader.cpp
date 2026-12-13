@@ -54,6 +54,7 @@ bool LevelLoader::load(const std::string &filename, LevelDesc &level)
 // LevelObjectDesc
 Matrix LevelLoader::LevelObjectDesc::surfaceWorldMatrix(const Vec3 &center, float radius) const
 {
+    // build tangent basis on the sphere and combine transform.
     const Vec3 up = surfaceDir.normalize();
     const Vec3 pos = center + up * (radius + height);
 
@@ -141,6 +142,7 @@ namespace
         float maxScale = 1.0f;
         fields >> count;
 
+        // read scatter options from the line.
         std::string key;
         while (fields >> key)
         {
@@ -164,6 +166,7 @@ namespace
         std::uniform_real_distribution<float> yawDist(0.0f, 2.0f * std::numbers::pi_v<float>);
         std::uniform_real_distribution<float> scaleDist(minScale, maxScale);
 
+        // generate random instances on the sphere.
         for (int i = 0; i < count; ++i)
         {
             // normalizing a 3d standard normal vector gives a uniform direction on the unit sphere.

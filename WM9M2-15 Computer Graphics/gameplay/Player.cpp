@@ -123,6 +123,7 @@ void Player::applyGravity(float dt, const std::vector<Alder::OBB> &obstacles)
     if (onSurface)
         nextDistance = surfaceDistance;
 
+    // test the new vertical position against obstacles.
     const Vec3 nextPos = surfaceCenter_ + up_ * nextDistance;
     if (isBlocked(nextPos, obstacles))
     {
@@ -148,6 +149,7 @@ bool Player::isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstac
     const Vec3 center = eyePos - up * (halfHeight - playerRadius);
     const Alder::OBB bounds{center, {playerRadius, halfHeight, playerRadius}, {right, up, forward}};
 
+    // check overlap with all obstacles.
     for (const auto &obstacle : obstacles)
     {
         if (bounds.overlaps(obstacle))
