@@ -28,6 +28,7 @@ public:
     void update(float dt, const Vec3 &playerPos);
     const Matrix &world() const { return world_; }
     const Matrix *boneMatrices() const { return model_.boneMatrices(); }
+    const Alder::AABB &localBounds() const { return model_.localBounds(); }
     void draw(const Alder::Shader &ps) const { model_.draw(ps); }
 
 private:

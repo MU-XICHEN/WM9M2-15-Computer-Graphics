@@ -4,6 +4,7 @@
 #include <d3d12.h>
 #include <wrl.h>
 
+#include "model/AABB.h"
 #include "model/VertexLayoutCache.h"
 
 namespace Alder
@@ -40,6 +41,8 @@ namespace Alder
         // upload a nonempty batch while the graphics queue is idle.
         bool setInstances(const std::vector<MeshInstance> &instances);
         bool isInstanced() const { return instanceBuffer_ != nullptr; }
+        // bounds of the vertices read by load().
+        const AABB &localBounds() const { return localBounds_; }
         void draw() const;
         void draw(const Shader &pixelShader, const std::string &textureName = "tex") const;
         D3D12_INPUT_LAYOUT_DESC inputLayout() const;
@@ -53,6 +56,7 @@ namespace Alder
         };
 
         std::vector<Submesh> submeshes_;
+        AABB localBounds_;
         ComPtr<ID3D12Resource> instanceBuffer_;
         D3D12_VERTEX_BUFFER_VIEW instanceView_ = {};
         unsigned int instanceCount_ = 1;

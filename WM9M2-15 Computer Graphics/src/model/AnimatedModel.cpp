@@ -82,6 +82,7 @@ namespace Alder
             return false;
 
         std::vector<Submesh> submeshes;
+        AABB bounds;
         submeshes.reserve(gemMeshes.size());
         for (auto &gemMesh : gemMeshes)
         {
@@ -93,7 +94,11 @@ namespace Alder
             std::vector<ANIMATED_VERTEX> vertices;
             vertices.reserve(gemMesh.verticesAnimated.size());
             for (const auto &gemVertex : gemMesh.verticesAnimated)
-                vertices.push_back(toAnimatedVertex(gemVertex));
+            {
+                const auto vertex = toAnimatedVertex(gemVertex);
+                bounds.expand(vertex.pos);
+                vertices.push_back(vertex);
+            }
 
             auto &submesh = submeshes.emplace_back();
             const auto vertexCount = static_cast<int>(vertices.size());
@@ -105,6 +110,7 @@ namespace Alder
 
         animation_ = std::move(animation);
         submeshes_ = std::move(submeshes);
+        localBounds_ = bounds;
         return true;
     }
 

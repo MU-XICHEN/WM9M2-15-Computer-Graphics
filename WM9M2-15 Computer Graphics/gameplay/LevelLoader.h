@@ -1,9 +1,10 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
-#include <GEHeader/GE_Math.h>
+#include "model/AABB.h"
 
 struct CelestialBody;
 
@@ -58,6 +59,7 @@ struct LevelLoader
         Vec3 scale = {1, 1, 1};
         std::string modelPath;
         std::string texturePath;
+        std::optional<Alder::AABB> localCollider; // model-space collision box override.
 
         // an empty body name selects world-space placement.
         std::string bodyName;

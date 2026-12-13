@@ -29,7 +29,7 @@ namespace
         return true;
     }
 
-    void setEmissive(const RenderItem &item, const Vec3 &, const FrameParams &)
+    void setColour(const RenderItem &item, const Vec3 &, const FrameParams &)
     {
         item.material->ps->updateConstant("colour", item.tint.v);
     }
@@ -116,7 +116,7 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
 }
 
 SceneRenderer::SceneRenderer()
-    : emissive_{RenderStage::Emissive, "CelestialEmissive", "lit_textured_vs.txt", "emissive_ps.txt", setEmissive},
+    : emissive_{RenderStage::Emissive, "CelestialEmissive", "lit_textured_vs.txt", "emissive_ps.txt", setColour},
       opaque_{RenderStage::Opaque, "OpaqueLit", "lit_textured_vs.txt", "lit_textured_ps.txt", setLighting},
       instancedOpaque_{RenderStage::Opaque, "InstancedOpaque", "lit_instanced_vs.txt", "lit_textured_ps.txt",
                        setLighting, Alder::VertexLayoutCache::getInstancedLayout()},
@@ -125,7 +125,10 @@ SceneRenderer::SceneRenderer()
       normalMapped_{RenderStage::Opaque, "OpaqueNormal", "lit_normal_vs.txt", "lit_normal_ps.txt", setNormalLighting},
       grass_{RenderStage::AlphaTest, "AlphaTest", "grass_wind_vs.txt", "alpha_test_ps.txt",
              setGrassWind, Alder::VertexLayoutCache::getInstancedLayout()},
-      skybox_{RenderStage::Skybox, "Skybox", "skybox_vs.txt", "skybox_ps.txt", nullptr, {skyboxElements, 2}, {D3D12_CULL_MODE_NONE, D3D12_COMPARISON_FUNC_LESS_EQUAL, false}}
+      skybox_{RenderStage::Skybox, "Skybox", "skybox_vs.txt", "skybox_ps.txt", nullptr, {skyboxElements, 2}, {D3D12_CULL_MODE_NONE, D3D12_COMPARISON_FUNC_LESS_EQUAL, false}},
+      collisionBoxes_{RenderStage::CollisionBoxes, "CollisionBoxes", "lit_instanced_vs.txt", "solid_colour_ps.txt",
+                      setColour, Alder::VertexLayoutCache::getInstancedLayout(),
+                      {D3D12_CULL_MODE_BACK, D3D12_COMPARISON_FUNC_LESS, false, Alder::BlendMode::Alpha}}
 {
 }
 
@@ -151,7 +154,8 @@ bool SceneRenderer::addBody(const CelestialBody &body, const LevelLoader::LevelB
     return true;
 }
 
-bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body)
+bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body,
+                              Alder::OBB *worldBounds)
 {
     using Type = LevelLoader::LevelObjectType;
     // all surface objects use yaw around their local radial up.
@@ -163,6 +167,8 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const Ce
         if (!item.character->init(desc.modelPath, desc.texturePath, world))
             return false;
 
+        if (worldBounds)
+            *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(item.character->localBounds()), world);
         item.lightOrigin = world.mulPoint(Vec3());
         items_.push_back(std::move(item));
         return true;
@@ -181,6 +187,8 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const Ce
         if (batch.item.material == material && batch.item.body == body &&
             batch.modelPath == desc.modelPath && batch.texturePath == desc.texturePath)
         {
+            if (worldBounds && !isGrass)
+                *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(batch.item.mesh.localBounds()), world);
             batch.instances.push_back(instance);
             return true;
         }
@@ -203,6 +211,8 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, const Ce
     else if (!item.mesh.load(desc.modelPath, desc.texturePath))
         return false;
 
+    if (worldBounds && !isGrass)
+        *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(item.mesh.localBounds()), world);
     batches_.push_back({std::move(item), desc.modelPath, desc.texturePath, {instance}});
     return true;
 }
@@ -212,6 +222,31 @@ bool SceneRenderer::addSkybox(const std::string &path)
     RenderItem item{&skybox_};
     Alder::Sphere sphere;
     if (!sphere.init(1.0f, 32, 48) || !addTexturedMesh(item.mesh, sphere.mesh(), path))
+        return false;
+
+    items_.push_back(std::move(item));
+    return true;
+}
+
+bool SceneRenderer::addCollisionBoxes(const std::vector<Alder::OBB> &bounds)
+{
+    if (bounds.empty())
+        return true;
+
+    Alder::Cube cube;
+    if (!cube.init(1.0f, 1.0f, 1.0f))
+        return false;
+
+    // draw the unit cube using the same center, axes and size as the collider.
+    std::vector<Alder::MeshInstance> instances;
+    instances.reserve(bounds.size());
+    for (const auto &box : bounds)
+        instances.push_back({box.cubeTransform()});
+
+    RenderItem item{&collisionBoxes_};
+    item.tint = {1.0f, 0.0f, 0.0f, 0.16f};
+    item.mesh.addSubmesh(cube.mesh(), nullptr);
+    if (!item.mesh.setInstances(instances))
         return false;
 
     items_.push_back(std::move(item));
@@ -266,6 +301,8 @@ void SceneRenderer::draw(const FrameParams &frame) const
         bound->apply(item, frame);
         if (item.character)
             item.character->draw(*bound->ps);
+        else if (bound->stage == RenderStage::CollisionBoxes)
+            item.mesh.draw();
         else
             item.mesh.draw(*bound->ps);
     }

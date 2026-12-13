@@ -85,6 +85,7 @@ namespace Alder
 
         // transfer GEM meshes to submeshes
         std::vector<Submesh> submeshes;
+        AABB bounds;
         submeshes.reserve(gemMeshes.size());
         for (auto &gemMesh : gemMeshes)
         {
@@ -108,7 +109,9 @@ namespace Alder
             vertices.reserve(gemMesh.verticesStatic.size());
             for (const auto &v : gemMesh.verticesStatic)
             {
-                vertices.push_back({.pos = {v.position.x, v.position.y, v.position.z},
+                const Vec3 pos(v.position.x, v.position.y, v.position.z);
+                bounds.expand(pos);
+                vertices.push_back({.pos = pos,
                                     .normal = {v.normal.x, v.normal.y, v.normal.z},
                                     .tangent = {v.tangent.x, v.tangent.y, v.tangent.z, v.tangent.w},
                                     .tu = v.u,
@@ -121,6 +124,7 @@ namespace Alder
         }
 
         submeshes_.swap(submeshes);
+        localBounds_ = bounds;
         return true;
     }
 

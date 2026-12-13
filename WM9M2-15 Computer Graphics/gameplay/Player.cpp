@@ -12,6 +12,7 @@ namespace
     const float walkSpeed = 6.0f;
     const float jumpSpeed = 6.0f;
     const float gravity = 9.8f;
+    const float playerRadius = 0.3f;
     const float pitchLimit = 85.0f * std::numbers::pi_v<float> / 180.0f;
 }
 
@@ -24,12 +25,13 @@ void Player::init(const CelestialBody &planet, const Vec3 &surfaceUp, const Vec3
     up_ = surfaceUp.normalize();
     position_ = planet.position + up_ * (planet.radius + eyeHeight_);
     forward_ = (forward - up_ * Dot(forward, up_)).normalize(); // make sure Dot(forward_, up_) == 0
+    bodyRight_ = Cross(up_, forward_).normalize();
 
     isGrounded_ = true;
     jumpWasDown_ = false;
 }
 
-void Player::update(float dt)
+void Player::update(float dt, const std::vector<Alder::OBB> &obstacles)
 {
     // This step ensures that the player's forward and up vectors are based on the spherical surface space of the planet,
     // with up pointing along the surface normal and forward lying in the tangent plane.
@@ -39,11 +41,11 @@ void Player::update(float dt)
     updateJump();
 
     // make sure the player moves along the surface of the planet and not through it, or fly off into space.
-    moveOnSurface(dt);
+    moveOnSurface(dt, obstacles);
 
     alignTangentFrame();
 
-    applyGravity(dt);
+    applyGravity(dt, obstacles);
 }
 
 Vec3 Player::viewForward() const
@@ -73,7 +75,7 @@ void Player::updateJump()
     jumpWasDown_ = jumpDown;
 }
 
-void Player::moveOnSurface(float dt)
+void Player::moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles)
 {
     // build the tangent-plane movement basis with the same handedness as Matrix::lookAt.
     const Vec3 right = Cross(up_, forward_).normalize();
@@ -93,7 +95,9 @@ void Player::moveOnSurface(float dt)
         const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
 
         // restore the length of the offset to previousOffsetDir's length.
-        position_ = planet_->position + currentOffsetDir.normalize() * previousOffsetDir.length();
+        const Vec3 nextPos = planet_->position + currentOffsetDir.normalize() * previousOffsetDir.length();
+        if (!isBlocked(nextPos, obstacles))
+            position_ = nextPos;
     }
 }
 
@@ -102,35 +106,51 @@ void Player::alignTangentFrame()
     // after moveOnSurface, up_ and forward_ might changed, so synchronize them.
     up_ = (position_ - planet_->position).normalize();            // make sure up_ points away from the planet's center
     forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize(); // make sure forward is tangent to the surface
+    bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 }
 
-void Player::applyGravity(float dt)
+void Player::applyGravity(float dt, const std::vector<Alder::OBB> &obstacles)
 {
     // the start distance from the planet's surface at eye height.
     const float surfaceDistance = planet_->radius + eyeHeight_;
-
     const float currentDistance = (position_ - planet_->position).length();
 
-    float distance = surfaceDistance;
+    // check for support each frame so stepping off a mesh starts a fall.
+    radialVelocity_ -= gravity * dt;
+    float nextDistance = currentDistance + radialVelocity_ * dt;
+    const bool onSurface = nextDistance <= surfaceDistance;
+    if (onSurface)
+        nextDistance = surfaceDistance;
 
-    // handle jumping and falling.
-    if (!isGrounded_)
+    const Vec3 nextPos = planet_->position + up_ * nextDistance;
+    if (isBlocked(nextPos, obstacles))
     {
-
-        radialVelocity_ -= gravity * dt; // radialVelocity_ is set to jumpSpeed in `updateJump`.
-
-        // if radialVelocity_ is greater than zero, the player is moving away from the planet's surface.
-        // of less than zero, the player is falling.
-        distance = currentDistance + radialVelocity_ * dt;
-    }
-
-    // not allowed to go below the surface distance for now.
-    if (distance <= surfaceDistance)
-    {
-        distance = surfaceDistance;
+        // an obstacle below acts as a floor, while one above stops the jump.
+        isGrounded_ = radialVelocity_ <= 0.0f;
         radialVelocity_ = 0.0f;
-        isGrounded_ = true;
+        return;
     }
 
-    position_ = planet_->position + up_ * distance;
+    position_ = nextPos;
+    isGrounded_ = onSurface;
+    if (isGrounded_)
+        radialVelocity_ = 0.0f;
+}
+
+bool Player::isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstacles) const
+{
+    // place the box between the feet and just above the eye, along the local up.
+    const Vec3 up = (eyePos - planet_->position).normalize();
+    const Vec3 right = (bodyRight_ - up * Dot(bodyRight_, up)).normalize();
+    const Vec3 forward = Cross(right, up);
+    const float halfHeight = (eyeHeight_ + playerRadius) * 0.5f;
+    const Vec3 center = eyePos - up * (halfHeight - playerRadius);
+    const Alder::OBB bounds{center, {playerRadius, halfHeight, playerRadius}, {right, up, forward}};
+
+    for (const auto &obstacle : obstacles)
+    {
+        if (bounds.overlaps(obstacle))
+            return true;
+    }
+    return false;
 }

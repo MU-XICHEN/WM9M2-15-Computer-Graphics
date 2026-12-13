@@ -1,0 +1,9 @@
+cbuffer DrawColour : register(b0)
+{
+    float4 colour;
+};
+
+float4 PS() : SV_Target0
+{
+    return colour;
+}

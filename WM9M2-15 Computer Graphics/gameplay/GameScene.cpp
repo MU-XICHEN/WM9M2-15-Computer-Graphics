@@ -40,6 +40,7 @@ public:
         initPlayerAndCamera(*home, width, height);
 
         // level objects
+        using Type = LevelLoader::LevelObjectType;
         for (const auto &desc : level.objects)
         {
             const CelestialBody *body = nullptr;
@@ -49,12 +50,19 @@ public:
                 if (!body)
                     return false;
             }
-            if (!renderer_.addObject(desc, body))
+            const bool solid = desc.type == Type::StaticMesh || desc.type == Type::Character;
+            Alder::OBB bounds;
+            if (!renderer_.addObject(desc, body, solid ? &bounds : nullptr))
                 return false;
+            if (solid)
+                obstacles_.push_back(bounds);
         }
 
         // skybox
         if (!initSkyBox(level))
+            return false;
+
+        if (!renderer_.addCollisionBoxes(obstacles_))
             return false;
 
         Alder::g_pipeline.setClearColor(0.01f, 0.01f, 0.02f, 1.0f);
@@ -64,7 +72,7 @@ public:
     void update(float dt, double totalTime)
     {
         time_ = totalTime;
-        player_.update(dt);
+        player_.update(dt, obstacles_);
         renderer_.updateCharacters(dt, player_.eyePosition());
         camera_.setPose(player_.eyePosition(), player_.viewForward(), player_.up());
         viewProj_ = camera_.viewProjMatrix();
@@ -107,6 +115,7 @@ private:
     }
 
     std::vector<CelestialBody> bodies_;
+    std::vector<Alder::OBB> obstacles_;
     const CelestialBody *sun_ = nullptr;
     SceneRenderer renderer_;
     Player player_;

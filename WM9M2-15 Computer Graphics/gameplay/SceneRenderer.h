@@ -7,6 +7,7 @@
 #include "AnimatedCharacter.h"
 #include "LevelLoader.h"
 #include "model/Mesh.h"
+#include "model/OBB.h"
 #include "pipeline/PSOManager.h"
 
 struct FrameParams
@@ -23,7 +24,8 @@ enum class RenderStage
     Emissive,
     Opaque,
     AlphaTest,
-    Skybox
+    Skybox,
+    CollisionBoxes
 };
 
 struct RenderItem;
@@ -65,8 +67,10 @@ public:
     bool addBody(const CelestialBody &body,
                  const LevelLoader::LevelBodyDesc &desc);
 
-    bool addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body);
+    bool addObject(const LevelLoader::LevelObjectDesc &desc, const CelestialBody *body,
+                   Alder::OBB *worldBounds = nullptr);
     bool addSkybox(const std::string &path);
+    bool addCollisionBoxes(const std::vector<Alder::OBB> &bounds);
     bool init();
     void updateCharacters(float dt, const Vec3 &playerPos);
     void draw(const FrameParams &frame) const;
@@ -87,6 +91,7 @@ private:
     Material normalMapped_;
     Material grass_;
     Material skybox_;
+    Material collisionBoxes_;
     std::vector<RenderItem> items_;
     Alder::Mesh planeMesh_;
     std::vector<InstanceBatch> batches_;

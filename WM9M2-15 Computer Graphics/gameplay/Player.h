@@ -1,6 +1,8 @@
 #pragma once
 
-#include <GEHeader/GE_Math.h>
+#include <vector>
+
+#include "model/OBB.h"
 
 struct CelestialBody;
 
@@ -10,7 +12,7 @@ public:
     // initialize before updating; surfaceUp must be nonzero and the planet must outlive the player.
     void init(const CelestialBody &planet, const Vec3 &surfaceUp = kWorldUp,
               const Vec3 &forward = kWorldForward, float eyeHeight = 1.7f);
-    void update(float dt);
+    void update(float dt, const std::vector<Alder::OBB> &obstacles = {});
 
     const Vec3 &eyePosition() const { return position_; }
     Vec3 viewForward() const;
@@ -20,9 +22,10 @@ public:
 private:
     void updateLook();
     void updateJump();
-    void moveOnSurface(float dt);
+    void moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles);
     void alignTangentFrame();
-    void applyGravity(float dt);
+    void applyGravity(float dt, const std::vector<Alder::OBB> &obstacles);
+    bool isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstacles) const;
 
     const CelestialBody *planet_ = nullptr;
     float eyeHeight_ = 1.7f;
@@ -31,6 +34,7 @@ private:
     Vec3 position_;
     Vec3 up_ = kWorldUp;
     Vec3 forward_ = kWorldForward;
+    Vec3 bodyRight_ = kWorldRight; // tangent axis for the collider, independent of camera yaw.
     // look pitch in radians relative to the tangent plane.
     float pitch_ = 0.0f;
 

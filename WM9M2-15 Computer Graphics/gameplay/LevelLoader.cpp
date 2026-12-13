@@ -159,6 +159,14 @@ namespace
             fields >> object.modelPath;
         else if (key == "texture")
             fields >> object.texturePath;
+        else if (key == "collider")
+        {
+            Alder::AABB bounds;
+            readVec3(fields, bounds.min);
+            readVec3(fields, bounds.max);
+            if (fields)
+                object.localCollider = bounds;
+        }
     }
 
     void parseScatter(std::istream &fields, LevelObjectDesc &object, std::vector<LevelObjectDesc> &objects)
