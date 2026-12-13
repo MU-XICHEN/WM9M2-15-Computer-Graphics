@@ -12,8 +12,6 @@
 
 class GameSceneImpl
 {
-    friend class GameScene;
-
 public:
     bool init(int width, int height)
     {
@@ -136,7 +134,6 @@ bool GameScene::init(int width, int height)
     return true;
 }
 
-void GameScene::update(float dt) { impl_->update(dt, impl_->time_ + dt); }
 void GameScene::update(float dt, double totalTime) { impl_->update(dt, totalTime); }
 
 void GameScene::draw() const { impl_->draw(); }

@@ -34,16 +34,6 @@ namespace Alder
         return true;
     }
 
-    void Plane::draw() const
-    {
-        mesh_.draw();
-    }
-
-    D3D12_INPUT_LAYOUT_DESC Plane::inputLayout() const
-    {
-        return VertexLayoutCache::getStaticLayout();
-    }
-
     // Cube
     bool Cube::init(float width, float height, float depth)
     {
@@ -92,16 +82,6 @@ namespace Alder
                   indices.data(), static_cast<int>(indices.size()));
         mesh_ = std::move(mesh);
         return true;
-    }
-
-    void Cube::draw() const
-    {
-        mesh_.draw();
-    }
-
-    D3D12_INPUT_LAYOUT_DESC Cube::inputLayout() const
-    {
-        return VertexLayoutCache::getStaticLayout();
     }
 
     // Sphere
@@ -157,15 +137,5 @@ namespace Alder
                   indices.data(), static_cast<int>(indices.size()));
         mesh_ = std::move(mesh);
         return true;
-    }
-
-    void Sphere::draw() const
-    {
-        mesh_.draw();
-    }
-
-    D3D12_INPUT_LAYOUT_DESC Sphere::inputLayout() const
-    {
-        return VertexLayoutCache::getStaticLayout();
     }
 }

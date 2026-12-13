@@ -14,7 +14,7 @@ namespace Alder
     class ShaderManagerImpl
     {
     public:
-        Shader *loadCso(ShaderType type, const std::string &key, const std::string &path);
+        Shader *loadCso(const std::string &key, const std::string &path);
         Shader *get(const std::string &key);
 
         std::unordered_map<std::string, Shader> shaders_;
@@ -39,7 +39,7 @@ namespace Alder
         impl_.reset();
     }
 
-    Shader *ShaderManagerImpl::loadCso(ShaderType type, const std::string &key, const std::string &path)
+    Shader *ShaderManagerImpl::loadCso(const std::string &key, const std::string &path)
     {
         std::filesystem::path csoPath = std::filesystem::path(path) / (key + ".cso");
         if (!std::filesystem::exists(csoPath))
@@ -54,7 +54,7 @@ namespace Alder
             return nullptr;
         }
 
-        Shader shader(type, std::move(bytecode));
+        Shader shader(std::move(bytecode));
         shader.reflect();
         auto result = shaders_.emplace(key, std::move(shader));
         return &result.first->second;
@@ -79,7 +79,7 @@ namespace Alder
         // use cached bytecode only when the source is not newer.
         if (!sourceIsNewer)
         {
-            if (Shader *shader = impl_->loadCso(type, key, path))
+            if (Shader *shader = impl_->loadCso(key, path))
                 return shader;
         }
 
@@ -100,7 +100,7 @@ namespace Alder
         // write the compiled bytecode to the CSO file for next use.
         D3DWriteBlobToFile(bytecode.Get(), csoPath.c_str(), TRUE);
 
-        Shader shader(type, std::move(bytecode));
+        Shader shader(std::move(bytecode));
         shader.reflect();
         auto result = impl_->shaders_.emplace(key, std::move(shader));
         return &result.first->second;

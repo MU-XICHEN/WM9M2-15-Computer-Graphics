@@ -38,8 +38,6 @@ namespace Alder
         D3D12_GPU_VIRTUAL_ADDRESS getGPUAddress() const;
         void next();
 
-        void setName(const std::string &name) { name_ = name; }
-        const std::string &name() const { return name_; }
         void setBindPoint(unsigned int bindPoint) { bindPoint_ = bindPoint; }
         unsigned int bindPoint() const { return bindPoint_; }
 
@@ -47,7 +45,6 @@ namespace Alder
                           const ConstantBufferVariable &cbVariable) { constantBufferData_.insert({varName, cbVariable}); }
 
     private:
-        std::string name_{};
         ConstantBufferData constantBufferData_{};
         ComPtr<ID3D12Resource> constantBuffer_ = nullptr;
         unsigned char *buffer_ = nullptr;

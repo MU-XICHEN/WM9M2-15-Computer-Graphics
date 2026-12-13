@@ -75,8 +75,6 @@ namespace Alder
         // srvHandle points to the memory in the GPU, which means it is a mapped CPU address for the descriptor heap for CPU access.
         device->CreateShaderResourceView(resource_.Get(), &srvDesc, srvHandle);
 
-        width_ = image.width;
-        height_ = image.height;
         return true;
     }
 }

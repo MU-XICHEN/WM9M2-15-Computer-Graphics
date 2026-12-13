@@ -170,14 +170,4 @@ namespace Alder
             submesh.mesh.draw(instanceCount_);
         }
     }
-
-    D3D12_INPUT_LAYOUT_DESC StaticMesh::inputLayout() const
-    {
-        return isInstanced() ? VertexLayoutCache::getInstancedLayout() : VertexLayoutCache::getStaticLayout();
-    }
-
-    std::size_t StaticMesh::submeshCount() const
-    {
-        return submeshes_.size();
-    }
 }

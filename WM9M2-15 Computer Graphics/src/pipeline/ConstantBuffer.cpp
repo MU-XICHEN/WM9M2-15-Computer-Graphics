@@ -27,7 +27,6 @@ namespace Alder
             offsetIndex_ = other.offsetIndex_;
             bindPoint_ = other.bindPoint_;
 
-            name_ = std::move(other.name_);
             constantBufferData_ = std::move(other.constantBufferData_);
             constantBuffer_ = std::move(other.constantBuffer_);
 

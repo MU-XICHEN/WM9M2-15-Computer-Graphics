@@ -7,7 +7,6 @@ namespace Alder
     class Timer
     {
     public:
-        void reset();
         void tick();
         float dt() const { return std::chrono::duration<float>(dt_).count(); }
         double totalTime() const { return std::chrono::duration<double>(totalTime_).count(); }

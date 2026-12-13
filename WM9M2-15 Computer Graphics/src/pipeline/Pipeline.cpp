@@ -23,12 +23,6 @@ namespace Alder
         friend class Pipeline;
 
     public:
-        Pipeline *host_ = nullptr;
-        ComPtr<IDXGIFactory6> factory_;
-
-        explicit PipelineImpl(Pipeline *host)
-            : host_(host) {}
-
         ~PipelineImpl()
         {
             if (graphicsQueue_)
@@ -75,6 +69,7 @@ namespace Alder
         int bufferCount_ = 2;
         float clearColor_[4] = {0.0f, 0.0f, 1.0f, 1.0f};
 
+        ComPtr<IDXGIFactory6> factory_;
         ComPtr<IDXGIAdapter1> adapter_;
         ComPtr<ID3D12Device5> device_;
         ComPtr<ID3D12CommandQueue> graphicsQueue_;
@@ -462,11 +457,6 @@ namespace Alder
             graphicsCommandList_[frameIndex]->Reset(graphicsCommandAllocator_[frameIndex].Get(), nullptr);
         }
 
-        unsigned int frameIndex()
-        {
-            return swapchain_->GetCurrentBackBufferIndex();
-        }
-
         ID3D12GraphicsCommandList4 *getCommandList()
         {
             unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
@@ -550,19 +540,16 @@ namespace Alder
     Pipeline::Pipeline() = default;
     Pipeline::~Pipeline() = default;
 
-    void Pipeline::startUp() { impl_ = std::make_unique<PipelineImpl>(this); }
+    void Pipeline::startUp() { impl_ = std::make_unique<PipelineImpl>(); }
     void Pipeline::shutDown() { impl_.reset(); }
 
     // Use PipelineImpl to wrap details of Direct3D, providing a simplified interface for Pipeline class.
     ID3D12Device5 *Pipeline::device() { return impl_->device_.Get(); }
     ID3D12RootSignature *Pipeline::rootSignature() { return impl_->rootSignature_.Get(); }
     DescriptorHeap &Pipeline::srvHeap() { return impl_->srvHeap_; }
-    unsigned int Pipeline::frameIndex() { return impl_->frameIndex(); }
 
     void Pipeline::init(HWND hwnd, int width, int height) { impl_->initialize(hwnd, width, height); }
-    void Pipeline::resetCommandLists() { impl_->resetCommandLists(); }
     ID3D12GraphicsCommandList4 *Pipeline::getCommandList() { return impl_->getCommandList(); }
-    void Pipeline::runCommandList() { impl_->runCommandList(); }
     void Pipeline::beginFrame() { impl_->beginFrame(); }
     void Pipeline::finishFrame() { impl_->finishFrame(); }
     void Pipeline::flushGraphicsQueue() { impl_->flushGraphicsQueue(); }

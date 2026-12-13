@@ -45,8 +45,6 @@ namespace Alder
         const AABB &localBounds() const { return localBounds_; }
         void draw() const;
         void draw(const Shader &pixelShader, const std::string &textureName = "tex") const;
-        D3D12_INPUT_LAYOUT_DESC inputLayout() const;
-        std::size_t submeshCount() const;
 
     private:
         struct Submesh

@@ -54,8 +54,6 @@ namespace Alder
 
         void init(HWND hwnd, int width, int height);
         ID3D12GraphicsCommandList4 *getCommandList();
-        void resetCommandLists();
-        void runCommandList();
         void beginFrame();
         void finishFrame();
         void flushGraphicsQueue();
@@ -70,7 +68,6 @@ namespace Alder
         ID3D12RootSignature *rootSignature();
         ID3D12Device5 *device();
         DescriptorHeap &srvHeap();
-        unsigned int frameIndex();
 
     private:
         std::unique_ptr<PipelineImpl> impl_ = nullptr;

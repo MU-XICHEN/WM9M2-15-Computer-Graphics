@@ -8,8 +8,8 @@ namespace Alder
 {
     // Shader implementation
 
-    Shader::Shader(ShaderType type, ComPtr<ID3DBlob> bytecode)
-        : type_(type), bytecode_(std::move(bytecode)) {}
+    Shader::Shader(ComPtr<ID3DBlob> bytecode)
+        : bytecode_(std::move(bytecode)) {}
 
     ID3DBlob *Shader::bytecode() const
     {
@@ -68,7 +68,6 @@ namespace Alder
                 buffer.insertCbData(vDesc.Name, bufferVariable);
             }
 
-            buffer.setName(cbDesc.Name);
             buffer.setBindPoint(bindDesc.BindPoint);
             buffer.init(cbDesc.Size);
             constantBuffers_.push_back(std::move(buffer));
@@ -84,17 +83,6 @@ namespace Alder
 
             if (bindDesc.Type == D3D_SIT_TEXTURE)
                 textureBindPoints_.emplace(bindDesc.Name, bindDesc.BindPoint);
-        }
-    }
-
-    void Shader::updateConstant(const std::string &cbName, const std::string &varName, const void *data)
-    {
-        for (auto &cb : constantBuffers_)
-        {
-            if (cb.name() == cbName)
-            {
-                cb.update(varName, data);
-            }
         }
     }
 

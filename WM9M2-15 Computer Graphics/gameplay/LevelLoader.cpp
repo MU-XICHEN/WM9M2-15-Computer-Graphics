@@ -22,16 +22,6 @@ namespace
 }
 
 // LevelLoader implementation.
-bool LevelLoader::load(const std::string &filename, std::vector<LevelObjectDesc> &objects)
-{
-    LevelDesc level;
-    if (!load(filename, level))
-        return false;
-
-    objects = std::move(level.objects);
-    return true;
-}
-
 bool LevelLoader::load(const std::string &filename, LevelDesc &level)
 {
     std::ifstream file(filename);

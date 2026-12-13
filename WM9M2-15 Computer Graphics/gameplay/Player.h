@@ -17,7 +17,6 @@ public:
     const Vec3 &eyePosition() const { return position_; }
     Vec3 viewForward() const;
     const Vec3 &up() const { return up_; }
-    bool isGrounded() const { return isGrounded_; }
 
 private:
     void updateLook();

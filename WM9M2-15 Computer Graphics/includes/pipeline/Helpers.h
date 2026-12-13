@@ -34,8 +34,6 @@ namespace Alder
             eventHandle_ = nullptr;
         }
 
-        ID3D12Fence *fence() const { return fence_.Get(); }
-
         void create(ID3D12Device5 *device)
         {
             device->CreateFence(value_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));

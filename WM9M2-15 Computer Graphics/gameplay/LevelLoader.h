@@ -12,19 +12,8 @@ struct LevelLoader
 {
 
     struct LevelDesc;
-    struct LevelObjectDesc;
 
     static bool load(const std::string &filename, LevelDesc &level);
-
-    /**
-     * Load a level from a file.
-     *
-     * @param filename The path to the level file.
-     * @param objects A vector to store the loaded level objects.
-     * @return True if the level was successfully loaded, false otherwise.
-     *
-     */
-    static bool load(const std::string &filename, std::vector<LevelObjectDesc> &objects);
 
     enum class LevelObjectType
     {
