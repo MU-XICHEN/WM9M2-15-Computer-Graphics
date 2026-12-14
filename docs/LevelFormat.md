@@ -23,17 +23,19 @@ body <名称> radius <半径> position <x y z> color <r g b> texture <贴图路�
 <类型> dir <x y z> [height <h>] [yaw <角度>] scale <sx sy sz> [资源字段]
 
 # 随机散布一批物体
-<类型> count <数量> [seed <整数>] [height <h>] [scale <s> 或 scale_range <最小值 最大值>] [资源字段]
+<类型> count <数量> [seed <整数>] [height <h>] [scale <s>] [资源字段]
 ```
 
 - `dir` 是从球心向外的方向，程序会将其归一化并作为物体的局部上方向。`height` 是沿该方向相对球面的高度，`yaw` 是绕局部上方向旋转的弧度，二者默认都是 `0`。单个物体的 `scale` 写三个分量，资源字段放在其后。
-- 批量散布时，`scale` 写一个统一缩放值，`scale_range` 为每个物体随机选取一个统一缩放值，两者均省略时使用 `1`。设置 `seed` 可以在重启后复现同一分布。
+- 批量散布时，整批物体共用一个等比缩放值 `scale`，省略时使用 `1`。设置 `seed` 可以在重启后复现同一分布。
 
 | 资源字段 | 用途 |
 |---|---|
 | `model <路径>` | `static_mesh` 和 `character` 的 `.gem` 模型。草使用程序生成的平面。 |
 | `texture <路径>` | 草需要指定贴图。静态模型和动画角色可以用此字段覆盖 `.gem` 材质中的颜色贴图。 |
-| `collider <minX minY minZ maxX maxY maxZ>` | 覆盖静态模型或动画角色的模型空间包围盒。程序用物体的世界变换构建碰撞用的 OBB。省略时使用模型自身的包围盒。 |
+| `collider` | 启用碰撞。加载静态模型或动画角色时，从模型顶点生成局部包围盒，再将其变换为世界空间的 OBB。 |
+
+省略 `collider` 时，物体不参与碰撞。
 
 ## 当前关卡示例
 
@@ -41,5 +43,5 @@ body <名称> radius <半径> position <x y z> color <r g b> texture <贴图路�
 skybox resources/textures/skybox_stars.jpg
 body Sun radius 180 position -600 0 0 color 1 1 1 texture resources/textures/sun_albedo.jpg emissive
 body Earth radius 45 position 900 0 0 color 0.55 0.40 0.28 texture resources/textures/moon_albedo.png
-grass count 240 seed 33 scale_range 1.2 2.1 texture resources/textures/grass_albedo.png
+grass count 720 seed 33 scale 1.65 texture resources/textures/grass_albedo.png
 ```

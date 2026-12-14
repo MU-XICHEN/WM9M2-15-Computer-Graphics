@@ -6,7 +6,7 @@
 
 <img src="assets/image-20261213173604430.png" alt="Solar System gameplay" style="zoom:50%;" />
 
-*图 1　游戏运行画面。右侧的 Moon 使用了法线贴图。*
+*图 1　游戏运行画面。*
 
 ## 2. 技术实现
 
@@ -14,69 +14,69 @@
 
 #### 2.1.1 关卡文件
 
-关卡文件中的配置规则如下，首先如果只是单独放置一个模型，规则如下
+单独摆放物体时，用 `dir` 指定从球心指向它的方向。
 
 ```text
-# 放置一个物体
+# Place one object
 <类型> dir <x y z> [height <h>] [yaw <角度>] scale <sx sy sz> [资源字段]
 ```
 
 例如，在 Earth 上放置一只霸王龙。
 
 ```text
-# file: resources/levels/solar_system.lvl
+# File: resources/levels/solar_system.lvl
 
-character dir -1 3 0 yaw -0.79 scale 0.01 0.01 0.01 model resources/models/TRex.gem texture resources/models/Textures/T-rex_Base_Color_alb.png collider -130 0 -110 130 460 115
+character dir -1 3 0 yaw -0.79 scale 0.01 0.01 0.01 model resources/models/TRex.gem texture resources/models/Textures/T-rex_Base_Color_alb.png collider
 ```
 
-这条记录沿 `dir -1 3 0` 指定的方向放置霸王龙，绕局部上轴旋转 −0.79 弧度，三个轴均缩放为原尺寸的 0.01 倍。记录还指定了模型、颜色贴图和碰撞盒。
+这条记录把霸王龙放在从球心出发的 `(-1, 3, 0)` 方向上。它绕自己的上轴转动 −0.79 弧度，整体缩小到原尺寸的 0.01 倍。`model` 和 `texture` 指定模型和贴图，`collider` 开启碰撞。
 
-另外，如果希望随机散布一些mesh，例如 grass，配置规则如下：
+批量摆放时，用 `count` 指定数量，程序在球面上随机生成这些物体的位置。
 
 ```text
-# 随机散布一批物体
-<类型> count <数量> [seed <整数>] [height <h>] [scale <s> 或 scale_range <最小值 最大值>] [资源字段]
+# Scatter a group of objects
+<类型> count <数量> [seed <整数>] [height <h>] [scale <s>] [资源字段]
 ```
 
 例如，在 Earth 上随机散布草。
 
 ```text
-# file: resources/levels/solar_system.lvl
+# File: resources/levels/solar_system.lvl
 
-grass count 720 seed 33 scale_range 1.2 2.1 texture resources/textures/grass_albedo.png
+grass count 720 seed 33 scale 1.65 texture resources/textures/grass_albedo.png
 ```
 
-这条记录生成 720 片草。`seed 33` 让每次加载得到同样的分布，每片草在 1.2 到 2.1 之间随机选一个等比缩放值，整批共用 `grass_albedo.png`。
+这条记录生成 720 片草。固定 `seed 33` 后，重新加载会得到同样的布局。这批草都放大到 `1.65` 倍，并共用贴图 `grass_albedo.png`。
 
 #### 2.1.2 生成场景
 
-玩家出生点和地表摆放共用 Earth 的球心 `c` 与半径 `R`。地表物体沿径向 `u` 放在离地高度 `h` 处，径向也是它的局部上轴。
+`c` 是 Earth 的球心，`R` 是它的半径。从球心沿方向 `u` 走 `R + h`，就得到离地高度为 `h` 的摆放位置。`u` 也是物体自己的向上方向。
 
 $$
 \mathbf{p}=\mathbf{c}+(R+h)\,\mathbf{u}
 $$
 
-`surfaceWorldMatrix()` 用径向建立局部坐标系，将公式算出的位置与配置中的旋转、缩放组合成世界矩阵。后续通过该矩阵可以将模型局部顶点转换到世界坐标顶点。
+`surfaceWorldMatrix()` 把位置、朝向和缩放合成一个矩阵。用这个矩阵乘模型顶点，就能求出该顶点在场景中的位置。
 
 ```cpp
-// file: gameplay/LevelLoader.cpp | LevelObjectDesc::surfaceWorldMatrix
+// File: gameplay/LevelLoader.cpp | Function: LevelLoader::LevelObjectDesc::surfaceWorldMatrix
 
-// find the position along the local up axis.
+// Use the outward direction as up and place the object along it.
 const Vec3 up = surfaceDir.normalize();
 const Vec3 pos = center + up * (radius + height);
 
-// build the two axes along the surface.
+// Build the right and forward axes along the surface.
 const Vec3 right = Cross(up, kWorldForward).normalize();
 const Vec3 forward = Cross(right, up);
-// combine scale, yaw, and surface placement.
+// Apply scale and yaw before placing the object in the scene.
 return Matrix::fromBasis(right, up, forward, pos) * Matrix::rotationY(yaw) * Matrix::scaling(scale);
 ```
 
 #### 2.1.3 加载资源并绘制
 
-天体、草和天空球使用程序生成的网格，树、兔子和霸王龙使用 `.gem` 模型。初始化时上传网格和实例数据，贴图按路径缓存。可碰撞物体的包围盒同时交给 `GameScene`。
+程序生成天体、草和天空球的网格，并从 `.gem` 文件加载树、兔子和霸王龙。网格和每个物体的摆放数据会送到 GPU。同一张贴图可以重复使用，需要碰撞的物体则会把碰撞盒交给 `GameScene`。
 
-每帧用相机和动画的当前状态绘制场景。渲染器按自发光、不透明、草和天空的顺序记录绘制命令，最后由 `finishFrame()` 提交给 GPU 并呈现。
+每帧用更新后的相机和角色姿势绘制场景。渲染器依次记录自发光物体、不透明物体、草、天空和碰撞盒的绘制命令。`finishFrame()` 将这些命令交给 GPU，并显示这一帧。
 
 ```mermaid
 flowchart TD
@@ -91,27 +91,27 @@ flowchart TD
 
 ### 2.2 每帧更新
 
-`GameSceneImpl::update()` 先更新玩家，再把新位置交给角色判断是否吼叫。相机也使用这一帧的玩家姿态，最后将新的观察投影矩阵存到 `viewProj_`。
+`GameSceneImpl::update()` 先算出玩家的新位置。霸王龙根据这个位置决定是否吼叫，相机也跟着玩家的位置和视线更新。相机矩阵存到 `viewProj_`，供这一帧绘制使用。
 
 ```cpp
-// file: gameplay/GameScene.cpp | function: GameSceneImpl::update
+// File: gameplay/GameScene.cpp | Function: GameSceneImpl::update
 
 time_ = totalTime;
-// update the player before the character and camera.
+// Move the player and check for collisions.
 player_.update(dt, obstacles_);
-// use the new player position to trigger animation.
+// Update each character using the player's new position.
 renderer_.updateCharacters(dt, player_.eyePosition());
-// build the camera from the player pose.
+// Set the camera from the player's eye position, view and up direction.
 camera_.setPose(player_.eyePosition(), player_.viewForward(), player_.up());
-// update viewProjection Matrix using updated info.
+// Save the view-projection matrix for this frame.
 viewProj_ = camera_.viewProjMatrix();
 ```
 
 #### 2.2.1 第一人称相机与球面移动
 
-玩家在星球表面进行移动过程中基于当前球面局部坐标系，沿着坐标轴方向移动后，要保持局部坐标系的 up 方向平行于星球球心指向玩家的方向，否则在后续移动中会逐渐离开星球表面。如下图中，沿着切线移动之后，需要将玩家局部坐标系调整回星球表面。
+玩家脚下的地面方向会随球面变化。沿脚下的切线走一步，玩家会比原来离球心更远，所以每步都要把位置拉回原来的球心距离。
 
-具体实现是，WASD 根据脚下的切平面生成目标 `q`。为了保持离地高度，将目标投回移动前到球心 `c` 的距离 `r`。
+图中，WASD 让玩家从 `p` 向切线方向走到 `q`。程序沿球心 `c` 指向 `q` 的方向取距离 `r`，得到新位置 `p′`。这样移动前后的离地高度相同。
 $$
 \begin{aligned}
 \mathbf{q} &= \mathbf{p} + \Delta\mathbf{p} \\
@@ -124,33 +124,32 @@ $$
 
 *图 2　球面移动的切向位移与径向投影。*
 
-代码实现如下，`moveOnSfurface` 方法会在计算得到新的坐标之后，将其调整使其回到球体表面。
+`moveOnSurface()` 先算出切向位移，再用移动前到球心的距离算出新位置。
 
 ```cpp
-// file: gameplay/Player.cpp | function: Player::moveOnSurface
+// File: gameplay/Player.cpp | Function: Player::moveOnSurface
 
-// direction: p -> q
+// Calculate the step from p to q along the tangent plane.
 const Vec3 movementDir = (forward_ * forwardInput + right * rightInput).normalize();
 const Vec3 movementOffset = movementDir * (walkSpeed * dt);
 
-// direction: c -> p
+// Get the offset from the center c to the player p.
 const Vec3 previousOffsetDir = position_ - surfaceCenter_;
-// direction: c -> q
+// Add the step to get the offset from c to q.
 const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
 
-// restore the length of the offset to previousOffsetDir's length.
-// p' = normalize(cq) * r + c
+// Project q back to the same distance from the center to get p'.
 const Vec3 nextPos = surfaceCenter_ + currentOffsetDir.normalize() * previousOffsetDir.length();
 ```
 
-计算得到新的球表面坐标之后，计算得到新的球面局部坐标轴。
+位置更新后，`alignTangentFrame()` 用球心指向玩家的新方向作为向上方向，再调整前进方向，让它沿着脚下的切平面。
 
 ```cpp
-// file: gameplay/Player.cpp | function: Player::alignTangentFrame
+// File: gameplay/Player.cpp | Function: Player::alignTangentFrame
 
-// make sure up_ points away from the planet's center
+// Point up away from the planet's center.
 up_ = (position_ - surfaceCenter_).normalize();      
-// make sure forward is tangent to the surface
+// Keep forward and right along the tangent plane.
 forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize(); 
 bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 ```
@@ -159,107 +158,177 @@ bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 
 #### 2.2.2 OBB 碰撞检测与响应
 
-`OBB::fromBounds()` 将模型包围盒变换到世界空间，使盒子随模型旋转。树和霸王龙使用关卡指定的碰撞盒，兔子使用模型的包围盒。
+树、兔子和霸王龙都通过 `collider` 开启碰撞。加载模型时，程序找出各轴上最外侧的顶点，用一个盒子包住整个模型。这个盒子随物体一起旋转、移动和缩放，称为有向包围盒（OBB）。玩家每次尝试移动时，也会在目标位置建立一个盒子，盒顶朝向球心外侧。
 
-分离轴定理（SAT）检查两个盒子在候选轴上的投影。测试轴来自两个盒子的 6 条局部轴及最多 9 条叉积轴。任意一条轴上的投影分离，两个盒子便不重叠。公式中的 `eᵢ` 和 `uᵢ` 分别为盒子的半长和局部轴，`a` 为测试轴。
+<img src="./assets/image-20261213230734663.png" alt="T-Rex collision box" style="zoom:50%;" />
 
-$$
-\begin{aligned}
-r(\mathbf{a}) &= \sum_{i=1}^{3} e_i\,\left|\mathbf{u}_i \cdot \mathbf{a}\right| \\
-\left|(\mathbf{c}_B-\mathbf{c}_A)\cdot\mathbf{a}\right| &\ge r_A(\mathbf{a})+r_B(\mathbf{a})
-\end{aligned}
-$$
+*图 3　霸王龙的碰撞盒。*
 
-`Player::isBlocked()` 检查候选位置的玩家 OBB。切向受阻时取消移动，径向受阻时清零径向速度。下落受阻还会将玩家标为着地。
+碰撞判断使用分离轴定理（SAT）。如图所示，把两个盒子各自占的范围标到同一条线上。只要找到一条线，让两个盒子占的两段分开，就能确定它们没有重叠。程序先检查两个盒子各自的长、宽、高方向，再用两组边的方向做叉乘，得到最多 9 个额外的检查方向。
 
-```mermaid
-flowchart TD
-    A["Proposed player position"] --> B["Build player OBB"]
-    B --> C{"Overlaps an obstacle?"}
-    C -->|No| D["Accept proposed position"]
-    C -->|Yes| E["Reject movement step"]
+![Separating axis test](assets/obb-sat-projection.png)
+
+*图 4　两个盒子在同一条线上占的范围之间有空隙。*
+
+`addObject()` 用物体的世界矩阵把盒子放到场景中的正确位置，并让它跟着模型转动。`GameScene` 再把它放进障碍物列表 `obstacles_`。
+
+```cpp
+// File: gameplay/SceneRenderer.cpp | Function: SceneRenderer::addObject
+
+// Use the world matrix to position, rotate, and scale the box.
+if (desc.hasCollider)
+    worldBounds = Alder::OBB::fromBounds(batch->item.mesh.localBounds(), world);
 ```
 
-<img src="assets/image-20261213172752505.png" alt="T-Rex collision box in a debug build" style="zoom:50%;" />
+`separates()` 检查两个盒子在当前这条线上占的范围。如果两段之间有空隙，或者只在端点相接，`overlaps()` 就返回 `false`。
 
-*图 3　霸王龙的调试碰撞盒。*
+```cpp
+// File: src/model/OBB.cpp | Function: Alder::OBB::overlaps
+
+const Vec3 offset = other.center - center;
+const auto separates = [&](const Vec3 &axis)
+{
+    // Measure the distance between the box centers along this axis.
+    const float distance = std::abs(Dot(offset, axis));
+    // Return true if the two ranges are apart or just touch.
+    return distance >= projectionRadius(axis) + other.projectionRadius(axis);
+};
+```
+
+`isBlocked()` 用玩家在新位置的盒子逐个检查障碍物。走路被挡住就取消这一步。跳跃被挡住就停止上升，下落被挡住则停止下落，并将玩家标为着地。
+
+```cpp
+// File: gameplay/Player.cpp | Function: Player::isBlocked
+
+// Build a box where the player would move.
+const Alder::OBB bounds{center, {playerRadius, halfHeight, playerRadius}, {right, up, forward}};
+
+// Return true as soon as the player box overlaps an obstacle.
+for (const auto &obstacle : obstacles)
+{
+    if (bounds.overlaps(obstacle))
+        return true;
+}
+return false;
+```
 
 #### 2.2.3 骨骼动画与玩家交互
 
-玩家进入霸王龙周围 10 个单位的范围时触发一次吼叫。动画结束后回到待机，持续留在范围内不会再次触发。
+霸王龙平时播放待机动画。玩家走进距离霸王龙 10 个单位以内的范围时，它吼叫一次，播完就回到待机。一直站在附近只会触发一次吼叫。
 
-```mermaid
-stateDiagram-v2
-    [*] --> Idle
-    Idle --> Roar: Player enters range
-    Roar --> Idle: Clip ends
+控制器比较玩家这一帧和上一帧是否在范围内，以判断玩家是否刚刚走进来。每次切换动画时，从新动画的开头播放。
+
+```cpp
+// File: gameplay/AnimatedCharacter.cpp | Function: AnimationController::update
+
+// Return to idle when the roar ends.
+if (state_ == State::Roar && time_ >= roarDuration)
+{
+    state_ = State::Idle;
+    time_ = 0.0f;
+}
+
+// Start the roar if the dinosaur is idle and the player just entered range.
+if (state_ == State::Idle && playerNear && !playerWasNear_)
+{
+    state_ = State::Roar;
+    time_ = 0.0f;
+}
+playerWasNear_ = playerNear;
 ```
 
-CPU 用线性插值计算骨骼的位置和缩放，用四元数 SLERP 插值旋转。再组合骨骼层级的变换、逆绑定矩阵和模型的全局逆变换，得到蒙皮矩阵。GPU 按四根骨骼的权重 `wᵢ` 混合变换 `Mᵢ`，用于计算顶点的新位置。
+CPU 根据播放时间找到相邻的两个关键帧，让骨骼的位置、大小和朝向在两帧之间平滑变化。位置和大小用线性插值，朝向用四元数 SLERP。每根骨骼还要跟随它的父骨骼。程序最后求出蒙皮矩阵 `Mᵢ`，用它将模型顶点从原姿势带到当前姿势。
 
 $$
 \mathbf{p}_{\mathrm{skin}} = \sum_{i=1}^{4} w_i\,M_i\,\mathbf{p}
 $$
 
-顶点着色器从 `BoneIds` 取出对应矩阵，再用 `BoneWeights` 加权得到 `skin`。后续用 `skin` 变换顶点位置和法线。
+`BoneIds` 记录影响顶点的四根骨骼，`BoneWeights` 记录每根骨骼的影响大小 `wᵢ`。着色器算出顶点随骨骼移动后的位置，再把它放到世界空间。
 
 ```hlsl
-// file: resources/shaders/lit_animated_vs.txt | function: VS
+// File: resources/shaders/lit_animated_vs.txt | Function: VS
 
-// blend four bone transforms using the vertex weights.
+// Blend the four bone transforms for this vertex.
 float4x4 skin = bones[input.BoneIds.x] * input.BoneWeights.x;
 skin += bones[input.BoneIds.y] * input.BoneWeights.y;
 skin += bones[input.BoneIds.z] * input.BoneWeights.z;
 skin += bones[input.BoneIds.w] * input.BoneWeights.w;
+
+// Apply the bone transforms, then move the vertex into world space.
+const float4 worldPos = mul(world, mul(skin, float4(input.Pos, 1.0f)));
 ```
 
 ### 2.3 场景渲染
 
 #### 2.3.1 纹理与光照
 
-顶点依次经过世界变换 `W`、观察变换 `V` 和投影变换 `P`。光栅化插值 UV、世界坐标和法线，供像素着色使用。
+顶点着色器先用世界矩阵 `W` 把顶点放到场景里，再用观察矩阵 `V` 和投影矩阵 `P` 算出裁剪空间坐标。GPU 把三角形铺到屏幕上，并根据三角形的三个顶点算出每个片元的贴图坐标、世界位置和表面朝向。
 
 $$
 \mathbf{p}_{\mathrm{clip}} = P\,V\,W\,\mathbf{p}_{\mathrm{local}}
 $$
 
-像素着色器以颜色贴图为底色，用法线 `N` 与光照方向 `L` 的点积计算漫反射。Blinn–Phong 高光使用半程向量 `H`，其中 `V` 是片元指向相机的方向。
+像素着色器用贴图坐标 UV 读取底色。漫反射取决于表面朝向 `N` 和太阳方向 `L` 的夹角，越朝向太阳就越亮。Blinn–Phong 高光使用半程向量 `H`，它是光照方向 `L` 和指向相机的方向 `V` 之间的中间方向。
 
 $$
 \mathbf{H} = \operatorname{normalize}(\mathbf{L}+\mathbf{V})
 $$
 
-Sun 直接输出自发光颜色。其他受光物体用 CPU 提供的日照方向计算漫反射。这段代码从 UV 采样底色，将受光强度和环境光合成 `diffuse`，后续再叠加高光。
+下面的代码把太阳照亮的部分、环境光和高光加在一起。Sun 自身发光，直接用贴图颜色乘材质颜色。
 
 ```hlsl
-// file: resources/shaders/lit_textured_ps.txt | function: PS
+// File: resources/shaders/lit_textured_ps.txt | Function: PS
 
-// sample the base color and apply the tint.
+// Read the base color and apply direct and ambient light.
 const float3 albedo = tex.Sample(samplerLinear, input.UV).rgb * tint.rgb;
 const float3 N = normalize(input.Normal);
-// use the light angle to compute diffuse light.
 const float ndotl = max(dot(N, lightDir), 0.0f);
 const float3 diffuse = (albedo / PI) * (lightColor * ndotl + ambient);
+
+// Use the half vector to calculate the highlight.
+const float3 V = normalize(cameraPos - input.WorldPos);
+const float3 H = normalize(lightDir + V);
+const float specular = specularStrength * pow(max(dot(N, H), 0.0f), specularPower) * ndotl;
+return float4(diffuse + lightColor * specular, 1.0f);
 ```
 
 #### 2.3.2 不透明网格
 
-不透明材质关闭颜色混合，使用 `LESS` 深度比较。通过测试的片元写入颜色和深度，挡住后方表面。
+深度缓冲记录每个像素已经画到的表面的深度。新表面只有更靠近相机时，才会写下自己的颜色和深度，所以最终看到的是最近的表面。
+
+下面的 `LESS` 表示新深度必须更小，`depthWrite` 表示通过后把新深度记下来。`Opaque` 让新表面的颜色直接覆盖原颜色。
+
+```cpp
+// File: includes/pipeline/PSOManager.h | Struct: Alder::PSOState
+
+// Allow only closer surfaces to write their depth.
+D3D12_COMPARISON_FUNC depthFunc = D3D12_COMPARISON_FUNC_LESS;
+bool depthWrite = true;
+
+// Write the surface color directly.
+BlendMode blendMode = BlendMode::Opaque;
+```
 
 #### 2.3.3 实例化渲染
 
-树、兔子和草按材质、模型和贴图分批。同批实例共享网格缓冲，各自的世界矩阵从实例缓冲读取。`DrawIndexedInstanced()` 接收子网格的索引数和批次的实例数，一次绘制该子网格的所有实例。
+多棵树可以共用一套顶点和索引。渲染器把模型、材质和贴图相同的物体放进同一批，每个物体有自己的世界矩阵，所以共用网格的树仍可以放在不同的位置。
+
+GPU 从输入槽 0 读取共享顶点，从输入槽 1 读取各物体的摆放数据。`DrawIndexedInstanced()` 接收子网格的索引数量和这批物体的数量，用一次调用画出多个物体。
 
 ```cpp
-// file: src/model/Mesh.cpp | function: Alder::Mesh::draw
+// File: src/model/Mesh.cpp | Function: Alder::Mesh::draw
 
-// draw this submesh for all instances in the batch.
+// Bind the vertices and indices shared by the batch.
+g_pipeline.getCommandList()->IASetVertexBuffers(0, 1, &vbView);
+g_pipeline.getCommandList()->IASetIndexBuffer(&ibView);
+
+// Draw the same submesh for all instances in the batch.
 g_pipeline.getCommandList()->DrawIndexedInstanced(numMeshIndices, instanceCount, 0, 0, 0);
 ```
 
 #### 2.3.4 法线贴图
 
-Moon 使用 `moon_normal.png` 提供表面法线细节。像素着色器解码贴图得到切线空间法线 `nₛ`，再用切线 `T`、副切线 `B` 和原始法线 `N₀` 将它转换到世界空间，用于漫反射和高光计算。
+月球看起来有凹凸，是因为 `moon_normal.png` 改变了每个点用来计算光照的表面朝向，球的外形仍是原来的形状。贴图的 RGB 从 `[0, 1]` 转成 `[−1, 1]`，得到方向 `nₛ`。这个方向是相对月面描述的。程序用贴着月面的两个方向 `T`、`B` 和原始法线 `N₀`，把它换成世界空间中的方向，再计算阳光照射。
 
 $$
 \begin{aligned}
@@ -271,79 +340,85 @@ $$
 ```mermaid
 flowchart LR
     A["Normal map RGB"] --> B["Tangent-space normal"]
-    C["Vertex normal and tangent"] --> D["World-space TBN frame"]
-    B --> E["World-space shading normal"]
+    C["Vertex tangent and normal"] --> D["World-space TBN"]
+    B --> E["World-space normal"]
     D --> E
 ```
 
-光栅化插值后，切线与法线可能失去垂直关系。像素着色器先把切线重新正交化，再用切线的 `w` 分量确定副切线朝向，最后用这三个方向把贴图样本变成光照所用的 `N`。
+GPU 算出的切线和法线可能不再垂直。下面的代码先让切线 `T` 与法线 `N₀` 垂直，再求出沿表面的另一个方向 `B`，最后算出用于光照的新方向 `N`。
 
 ```hlsl
-// file: resources/shaders/lit_normal_ps.txt | function: PS
+// File: resources/shaders/lit_normal_ps.txt | Function: PS
 
+// Rebuild the tangent and bitangent so both are perpendicular to the normal.
 const float3 baseN = normalize(input.Normal);
-// make the tangent perpendicular to the normal.
 const float3 T = normalize(input.Tangent.xyz - baseN * dot(baseN, input.Tangent.xyz));
-// use the tangent sign to set the bitangent direction.
 const float3 B = cross(baseN, T) * input.Tangent.w;
-// decode the map and convert the normal to world space.
+
+// Read the normal map and turn the sampled normal into a world-space direction.
 const float3 sampleN = normalTex.Sample(samplerLinear, input.UV).rgb * 2.0f - 1.0f;
 const float3 N = normalize(T * sampleN.x + B * sampleN.y + baseN * sampleN.z);
 ```
 
 #### 2.3.5 草的顶点着色器动画
 
-顶点着色器用正弦函数计算沿风向 `d` 的摆动。高度权重 `1 − v` 让草根固定、草尖摆幅最大，各实例的初相位 `φᵢ` 则让摆动错开。
+草沿局部水平方向摆动。草根的摆动比例是 0，所以保持在原地，草尖的比例是 1，所以摆动最大。`A` 控制摆多大，`ω` 控制摆多快，`d` 是风向，`φᵢ` 让每片草的摆动错开。
 
 $$
 \Delta\mathbf{p}_{xz} = (1-v)\,A\sin(\omega t+\phi_i)\,\mathbf{d}
 $$
 
-`grass_wind_vs.txt` 用 UV 高度和实例相位计算每个顶点的摆幅，再把偏移加到局部 `xz` 坐标上。偏移后的顶点才应用实例的世界矩阵。
+顶点着色器先按草叶上的高度算出该点要移多远，再沿风向移动它。随后用世界矩阵把这片草放到球面上。
 
 ```hlsl
-// file: resources/shaders/grass_wind_vs.txt | function: VS
+// File: resources/shaders/grass_wind_vs.txt | Function: VS
 
-// keep the base still and let the tip sway.
+// Give the grass root zero sway.
 const float height = 1.0f - input.UV.y;
-// offset the sway for each grass instance.
+
+// Use the phase to shift each patch's sway, then move the vertex.
 const float sway = swayAmp * sin(time * swaySpeed + input.Phase);
 pos.xz += windDir * (height * sway);
 ```
 
 #### 2.3.6 草的 Alpha 测试
 
-草使用矩形面片，叶片轮廓来自贴图的 Alpha。`alpha_test_ps.txt` 用 `discard` 丢弃 Alpha 小于 0.5 的片元，保留的片元继续着色和深度测试。
+每片草用一个矩形绘制，贴图的 Alpha 表示哪些地方可见。Alpha 小于 `0.5` 的部分会被丢弃，草叶之间便能露出背景。保留的部分照常计算颜色和遮挡。
+
+下面的 `discard` 执行丢弃。草的两面都能看到，从背面看时，着色器把法线转向另一侧。
 
 ```hlsl
-// file: resources/shaders/alpha_test_ps.txt | function: PS
+// File: resources/shaders/alpha_test_ps.txt | Function: PS
 
 const float4 albedo = tex.Sample(samplerLinear, input.UV);
 
-// drop fragments outside the grass shape.
+// Discard fragments with alpha below 0.5.
 if (albedo.a < 0.5f) discard;
-```
 
-草面片双面可见，背面着色时翻转法线。
+// Flip the normal when viewing the back.
+const float3 N = normalize(frontFace ? input.Normal : -input.Normal);
+```
 
 #### 2.3.7 天空球
 
-天空球只跟随相机旋转。为了把星空放在场景之后，顶点着色器令裁剪空间的 `z` 等于 `w`，使透视除法后的深度为 1。
+星空贴图画在半径为 1 的球上。绘制时只使用相机的朝向。玩家走动时星空不会跟着平移，转动视线时则能看到天空的不同部分。
+
+天空最后绘制。图形管线用 `z / w` 算深度，所以让 `z` 等于 `w`，就能把天空放在深度为 1 的最远处。绘制时用 `LESS_EQUAL` 并关闭深度写入，让天空只出现在场景没有覆盖的地方。
 
 $$
-z_{\mathrm{ndc}}=\frac{z_{\mathrm{clip}}}{w_{\mathrm{clip}}}=1
+z_{\mathrm{ndc}} = \frac{z_{\mathrm{clip}}}{w_{\mathrm{clip}}} = 1
 $$
 
-`output.Pos` 用 `xyww` 保留屏幕位置所需的 `x`、`y` 和 `w`，把深度分量替换为 `w`。
+下面的 `xyww` 只把深度分量 `z` 换成 `w`，其余分量照常输出。
 
 ```hlsl
-// file: resources/shaders/skybox_vs.txt | function: VS
+// File: resources/shaders/skybox_vs.txt | Function: VS
 
-// set sky depth to 1 after the perspective divide.
+const float4 clipPos = mul(skyViewProj, float4(input.Pos, 1.0f));
+
+// Set z to w so the sky appears at the farthest depth.
 output.Pos = clipPos.xyww;
 ```
-
-天空最后绘制，使用 `LESS_EQUAL` 且关闭深度写入，只填充未被场景覆盖的位置。
 
 ## 3. 性能评估
 
@@ -359,4 +434,4 @@ output.Pos = clipPos.xyww;
 
 ## 6. 结论
 
-《Solar System》把球面关卡加载、第一人称移动、角色交互和 Direct3D 12 渲染接入同一游戏循环。关卡文件决定场景布局，每帧更新的玩家和相机状态决定角色反应与最终画面。
+《Solar System》用关卡数据构建球面场景，并通过 OBB 碰撞和角色动画处理玩家交互。渲染器用实例化绘制重复物体，用法线贴图、草的摆动和天空球表现星球环境。

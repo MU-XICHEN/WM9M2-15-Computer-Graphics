@@ -159,15 +159,15 @@ void SceneRenderer::setObjectSurface(const Vec3 &center, float radius)
     surfaceRadius_ = radius;
 }
 
-bool SceneRenderer::addCharacter(const LevelLoader::LevelObjectDesc &desc, const Matrix &world, Alder::OBB *worldBounds)
+bool SceneRenderer::addCharacter(const LevelLoader::LevelObjectDesc &desc, const Matrix &world, Alder::OBB &worldBounds)
 {
     RenderItem item{&animated_};
     item.character = std::make_unique<AnimatedCharacter>();
     if (!item.character->init(desc.modelPath, desc.texturePath, world))
         return false;
 
-    if (worldBounds)
-        *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(item.character->localBounds()), world);
+    if (desc.hasCollider)
+        worldBounds = Alder::OBB::fromBounds(item.character->localBounds(), world);
     item.origin = world.mulPoint(Vec3());
     items_.push_back(std::move(item));
     return true;
@@ -204,7 +204,7 @@ SceneRenderer::InstanceBatch *SceneRenderer::findOrCreateBatch(const LevelLoader
     return &batches_.back();
 }
 
-bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB *worldBounds)
+bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB &worldBounds)
 {
     using Type = LevelLoader::LevelObjectType;
     // all surface objects use yaw around their local radial up.
@@ -217,13 +217,17 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::O
 
     // batch grass and static meshes as instances.
     const bool isGrass = desc.type == Type::Grass;
+    // the procedural grass plane has no model bounds.
+    if (isGrass && desc.hasCollider)
+        return false;
+
     Material *material = isGrass ? &grass_ : &instancedOpaque_;
     InstanceBatch *batch = findOrCreateBatch(desc, material);
     if (!batch)
         return false;
 
-    if (worldBounds && !isGrass)
-        *worldBounds = Alder::OBB::fromBounds(desc.localCollider.value_or(batch->item.mesh.localBounds()), world);
+    if (desc.hasCollider)
+        worldBounds = Alder::OBB::fromBounds(batch->item.mesh.localBounds(), world);
     batch->instances.push_back({world, isGrass ? nextGrassPhase_++ : 0.0f});
     return true;
 }
@@ -255,7 +259,7 @@ bool SceneRenderer::addCollisionBoxes(const std::vector<Alder::OBB> &bounds)
         instances.push_back({box.cubeTransform()});
 
     RenderItem item{&collisionBoxes_};
-    item.tint = {1.0f, 0.0f, 0.0f, 0.16f};
+    item.tint = {1.0f, 0.0f, 0.0f, 0.1f};
     item.mesh.addSubmesh(cube.mesh(), nullptr);
     if (!item.mesh.setInstances(instances))
         return false;

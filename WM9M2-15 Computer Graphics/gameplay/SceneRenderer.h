@@ -65,7 +65,8 @@ public:
     SceneRenderer &operator=(const SceneRenderer &) = delete;
     bool addBody(const LevelLoader::LevelBodyDesc &desc);
     void setObjectSurface(const Vec3 &center, float radius);
-    bool addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB *worldBounds = nullptr);
+    // write worldBounds for objects with a collider.
+    bool addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB &worldBounds);
     bool addSkybox(const std::string &path);
     bool addCollisionBoxes(const std::vector<Alder::OBB> &bounds);
     bool init();
@@ -81,7 +82,7 @@ private:
         std::vector<Alder::MeshInstance> instances;
     };
 
-    bool addCharacter(const LevelLoader::LevelObjectDesc &desc, const Matrix &world, Alder::OBB *worldBounds);
+    bool addCharacter(const LevelLoader::LevelObjectDesc &desc, const Matrix &world, Alder::OBB &worldBounds);
     InstanceBatch *findOrCreateBatch(const LevelLoader::LevelObjectDesc &desc, Material *material);
 
     Material emissive_;

@@ -1,10 +1,9 @@
 #pragma once
 
-#include <optional>
 #include <string>
 #include <vector>
 
-#include "model/AABB.h"
+#include <GEHeader/GE_Math.h>
 
 struct LevelLoader
 {
@@ -39,7 +38,7 @@ struct LevelLoader
         Vec3 scale = {1, 1, 1};
         std::string modelPath;
         std::string texturePath;
-        std::optional<Alder::AABB> localCollider; // model-space collision box override.
+        bool hasCollider = false;
 
         // radial direction from the center of the placement surface.
         Vec3 surfaceDir;

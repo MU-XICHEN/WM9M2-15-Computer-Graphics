@@ -1,3 +1,4 @@
+#include <cmath>
 #include <fstream>
 #include <numbers>
 #include <optional>
@@ -125,21 +126,14 @@ namespace
         else if (key == "texture")
             fields >> object.texturePath;
         else if (key == "collider")
-        {
-            Alder::AABB bounds;
-            readVec3(fields, bounds.min);
-            readVec3(fields, bounds.max);
-            if (fields)
-                object.localCollider = bounds;
-        }
+            object.hasCollider = true;
     }
 
     void parseScatter(std::istream &fields, LevelObjectDesc &object, std::vector<LevelObjectDesc> &objects)
     {
         int count = 0;
         std::optional<unsigned int> seed;
-        float minScale = 1.0f;
-        float maxScale = 1.0f;
+        float scale = 1.0f;
         fields >> count;
 
         // read scatter options from the line.
@@ -151,30 +145,26 @@ namespace
             else if (key == "height")
                 fields >> object.height;
             else if (key == "scale")
-            {
-                fields >> minScale;
-                maxScale = minScale;
-            }
-            else if (key == "scale_range")
-                fields >> minScale >> maxScale;
+                fields >> scale;
             else
                 parseAsset(fields, key, object);
         }
 
+        object.scale = {scale, scale, scale};
+
         std::mt19937 rng(seed ? *seed : std::random_device{}());
-        std::normal_distribution<float> normalDist(0.0f, 1.0f);
-        std::uniform_real_distribution<float> yawDist(0.0f, 2.0f * std::numbers::pi_v<float>);
-        std::uniform_real_distribution<float> scaleDist(minScale, maxScale);
+        std::uniform_real_distribution<float> upDist(-1.0f, 1.0f);
+        std::uniform_real_distribution<float> angleDist(0.0f, 2.0f * std::numbers::pi_v<float>);
 
         // generate random instances on the sphere.
         for (int i = 0; i < count; ++i)
         {
-            // normalizing a 3d standard normal vector gives a uniform direction on the unit sphere.
-            const Vec3 dir{normalDist(rng), normalDist(rng), normalDist(rng)};
-            object.surfaceDir = dir.normalize();
-            object.yaw = yawDist(rng);
-            const float scale = scaleDist(rng);
-            object.scale = {scale, scale, scale};
+            // sample the y component and azimuth uniformly over the sphere.
+            const float up = upDist(rng);
+            const float theta = angleDist(rng);
+            const float r = std::sqrt(1.0f - up * up);
+            object.surfaceDir = {r * std::cos(theta), up, r * std::sin(theta)};
+            object.yaw = angleDist(rng);
             objects.push_back(object);
         }
     }

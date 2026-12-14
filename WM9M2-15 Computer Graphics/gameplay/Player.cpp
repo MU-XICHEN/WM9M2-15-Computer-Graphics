@@ -147,6 +147,8 @@ bool Player::isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstac
     const Vec3 forward = Cross(right, up);
     const float halfHeight = (eyeHeight_ + playerRadius) * 0.5f;
     const Vec3 center = eyePos - up * (halfHeight - playerRadius);
+
+    // generate the OBB BOX for the player at the new position.
     const Alder::OBB bounds{center, {playerRadius, halfHeight, playerRadius}, {right, up, forward}};
 
     // check overlap with all obstacles.

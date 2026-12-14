@@ -14,8 +14,11 @@ namespace Alder
         const Vec3 x = world.mulVec(kWorldRight);
         const Vec3 y = world.mulVec(kWorldUp);
         const Vec3 z = world.mulVec(kWorldForward);
+
         // extract the scale of each transformed axis.
         const Vec3 scale(x.length(), y.length(), z.length());
+
+        // generate a OBB box in world space.
         return {world.mulPoint(localCenter), localHalf * scale, {x / scale.x, y / scale.y, z / scale.z}};
     }
 

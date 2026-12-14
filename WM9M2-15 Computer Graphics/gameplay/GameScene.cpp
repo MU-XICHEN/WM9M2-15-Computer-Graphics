@@ -43,19 +43,21 @@ public:
         // place level objects on the same surface and collect solid colliders.
         renderer_.setObjectSurface(earth->position, earth->radius);
 
-        using Type = LevelLoader::LevelObjectType;
         for (const auto &desc : level.objects)
         {
-            const bool solid = desc.type == Type::StaticMesh || desc.type == Type::Character;
             Alder::OBB bounds;
-            if (!renderer_.addObject(desc, solid ? &bounds : nullptr))
+            if (!renderer_.addObject(desc, bounds))
                 return false;
-            if (solid)
+            if (desc.hasCollider)
                 obstacles_.push_back(bounds);
         }
 
         // skybox
         if (!initSkyBox(level))
+            return false;
+
+        // draw the same boxes used for collision.
+        if (!renderer_.addCollisionBoxes(obstacles_))
             return false;
 
         // set clear color and finish renderer setup.
