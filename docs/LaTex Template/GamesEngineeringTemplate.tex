@@ -1,87 +1,643 @@
-
-% Hi All!
-% This is the template latex file for the Games Engineering Reports
-
-
-%Don't touch these two lines
 \documentclass[10pt, a4paper, twocolumn]{article}
 
 \usepackage{GamesEngineering}
-% Add Other packages here if required
 
-
-% Add a title and your name
-
-\title{Games Engineering Report} % The article title
-
-\author{
-	\authorstyle{Your name here}
-    \newline
-	\authorstyle{Your ID here (e.g. 16888888)}
-	\newline\newline
-	\institution{}
+\lstdefinestyle{ReportCode}{
+    style=CPPStyle,
+    basicstyle=\scriptsize\ttfamily,
+    commentstyle=\color{DarkGreen}\ttfamily,
+    columns=fullflexible,
+    numbers=none
 }
 
-%Don't change it from here...
+\newenvironment{reportflow}[1]{%
+    \setlength{\unitlength}{1mm}%
+    \begin{picture}(76,#1)%
+    \color{NavyBlue}%
+}{\end{picture}}
+
+\newcommand{\reportnode}[2]{%
+    \framebox(#1,9){\color{Black}\small\shortstack[c]{#2}}%
+}
+
+\title{Computer Graphics Report}
+
+\author{%
+    \shortstack[l]{%
+        \authorstyle{Hengjie Cai}\\
+        \authorstyle{5763093}\\[0.8em]
+        \institution{}%
+    }%
+}
 
 \date{\today}
 
 \begin{document}
 
 \maketitle
-
 \thispagestyle{firstpage}
 
-% ... to here.
-
-\lettrineabstract{Add a short abstract here. One paragraph to say what you created.}
+\lettrineabstract{Solar System is a first-person game built with C++ and Direct3D 12. The player can walk and jump on a small planet. This report explains how the game loads a level, updates the player and characters, and draws the scene.}
 
 \section{Introduction}
 
-Introduce the problem
+The game takes place on a small model of Earth. The player can walk around the planet, jump, and look up at the Sun, Moon, and stars. Figure~\ref{fig:gameplay} shows the game from the player's point of view. The scene uses textured lighting, normal mapping, and instanced drawing.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{assets/image-20261213173604430.png}
+    \caption{A first-person view from the surface of Earth.}
+    \label{fig:gameplay}
+\end{figure}
 
 \section{Related Work}
 
-What have people done before. This is how you cite: \cite{lorensen1987marching} developed marching cubes blah blah blah
-
-Add references into the GamesEngineering.bib file. You can generally find references in the correct format from Google Scholar.
+The small planets and first-person view take inspiration from \emph{Outer Wilds} \citep{mobius2019outerwilds}. The Sun and star textures come from Solar System Scope \citep{solarsystemscope}.
 
 \section{Method}
 
-\begin{figure}
-	\includegraphics[width=\linewidth]{Car.jpg} % Figure image
-	\caption{Add a caption to each image. For instance, this caption might say: Car rendered with path tracing.} % Figure caption
-	\label{fig:Car}
-\end{figure}
+The game loads the level at startup. Each frame, it updates the player, characters, and camera. It then draws the scene using the new data.
 
-Describe your method here. Be concise, accurate and scientific. Don't talk about the process you went through. Do describe the technical aspects of
-your prototype, and why you made certain decisions. Include references to Figures like this: Figure \ref{fig:Car} shows a car rendered with path
-tracing. Make sure you always refer to each figure from the text. But only add them if they contribute something to watch you want to describe. If
-you need to include maths, this is what you need:
+\subsection{Level Loading}
+
+The level file lists the objects in the scene, where they go, and which models and textures they use.
+
+\subsubsection{Level File}
+
+A \texttt{dir} record places one object. Its three coordinates give the direction from the planet's center to the object.
+
+\begin{lstlisting}[style=ReportCode,language={},breakatwhitespace=true]
+# Place one object
+<type> dir <x y z> [height <h>] [yaw <angle>] scale <sx sy sz> [assets]
+\end{lstlisting}
+
+The next record places the T-Rex in the direction $(-1,3,0)$. It turns the model by $-0.79$ radians around its up axis and scales it to $0.01$ times its original size. The last three fields select the model, select the texture, and enable collision.
+
+\begin{lstlisting}[style=ReportCode,language={},breakatwhitespace=true]
+# File: resources/levels/solar_system.lvl
+
+character dir -1 3 0 yaw -0.79 scale 0.01 0.01 0.01 model resources/models/TRex.gem texture resources/models/Textures/T-rex_Base_Color_alb.png collider
+\end{lstlisting}
+
+A \texttt{count} record scatters a group of objects across the planet's surface.
+
+\begin{lstlisting}[style=ReportCode,language={},breakatwhitespace=true]
+# Scatter a group of objects
+<type> count <amount> [seed <integer>] [height <h>] [scale <s>] [assets]
+\end{lstlisting}
+
+The next record places 720 grass patches. The seed \texttt{33} repeats the same layout when the level is reloaded in the same build. All patches use scale \texttt{1.65} and share the same texture.
+
+\begin{lstlisting}[style=ReportCode,language={},breakatwhitespace=true]
+# File: resources/levels/solar_system.lvl
+
+grass count 720 seed 33 scale 1.65 texture resources/textures/grass_albedo.png
+\end{lstlisting}
+
+\subsubsection{Placing Objects on Earth}
+
+Let $\mathbf{c}$ be the center of Earth and $R$ its radius. The unit vector $\mathbf{u}$ points from the center toward the object. It is also the object's up direction. To place the object at height $h$, the game moves $R+h$ units from the center along $\mathbf{u}$.
 
 \begin{equation}
-I = \int_{\Omega}f(\bar{x})d\mu(\bar{x})
+    \mathbf{p} = \mathbf{c} + (R+h)\mathbf{u}.
 \end{equation}
 
-You can also add code like this:
+The function \texttt{surfaceWorldMatrix()} builds a world matrix from the position, surface axes, yaw, and scale. This matrix maps a model vertex to its position in the scene.
 
-\begin{lstlisting}[style=CPPStyle]
-#include <iostream>
-int main()
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/LevelLoader.cpp
+// Function: LevelLoader::LevelObjectDesc::surfaceWorldMatrix
+// Place the object along its up direction.
+const Vec3 up = surfaceDir.normalize();
+const Vec3 pos = center + up * (radius + height);
+// Build the right and forward axes along the surface.
+const Vec3 right = Cross(up, kWorldForward).normalize();
+const Vec3 forward = Cross(right, up);
+// Scale and turn the object, then place it on the planet.
+return Matrix::fromBasis(right, up, forward, pos)
+       * Matrix::rotationY(yaw) * Matrix::scaling(scale);
+\end{lstlisting}
+
+\subsubsection{Preparing and Drawing the Scene}
+
+Figure~\ref{fig:level} shows how level data reaches the renderer. The game creates meshes for the planets, grass, and sky. It loads trees, rabbits, and the T-Rex from \texttt{.gem} files. Objects can share textures. Objects with a collider also pass their collision box to the game scene.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{reportflow}{61}
+        \put(24,52){\reportnode{28}{Level file}}
+        \put(24,39){\reportnode{28}{Scene setup}}
+        \put(2,26){\reportnode{30}{Meshes, textures\\and instances}}
+        \put(44,26){\reportnode{30}{Collision boxes}}
+        \put(2,13){\reportnode{30}{Draw commands}}
+        \put(44,13){\reportnode{30}{Camera and\\animation}}
+        \put(2,0){\reportnode{30}{Rendered frame}}
+        \put(38,52){\vector(0,-1){4}}
+        \put(27,39){\vector(-3,-1){12}}
+        \put(49,39){\vector(3,-1){12}}
+        \put(17,26){\vector(0,-1){4}}
+        \put(44,17.5){\vector(-1,0){12}}
+        \put(17,13){\vector(0,-1){4}}
+    \end{reportflow}
+    \caption{Level loading prepares data for drawing and collision checks.}
+    \label{fig:level}
+\end{figure}
+
+Each frame, the renderer records draw commands for the Sun, opaque objects, grass, and the sky, in that order. The function \texttt{finishFrame()} submits the commands to the GPU and presents the frame.
+
+\subsection{Frame Update}
+
+Each frame starts by recording the time and updating the player's movement. Then the game updates character behavior and animation using the player's new position. The camera updates last and saves the view-projection matrix for drawing.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/GameScene.cpp
+// Function: GameSceneImpl::update
+// Save the current time for this frame.
+time_ = totalTime;
+// Move the player and check for collisions.
+player_.update(dt, obstacles_);
+// Update each character using the player's new position.
+renderer_.updateCharacters(dt, player_.eyePosition());
+// Set where the camera is and where it looks.
+camera_.setPose(player_.eyePosition(), player_.viewForward(),
+                player_.up());
+// Save the view-projection matrix for this frame.
+viewProj_ = camera_.viewProjMatrix();
+\end{lstlisting}
+
+\subsubsection{First-Person Camera and Surface Movement}
+
+The camera follows the player and uses the ground under the player to determine which way is up. To move across the surface, the game first takes a step along the tangent plane. It then moves the player back to the same distance from the planet's center.
+
+Figure~\ref{fig:movement} shows this step. The input moves the player from $\mathbf{p}$ to $\mathbf{q}$ by $\Delta\mathbf{p}$. From the center $\mathbf{c}$, the game moves $r$ units toward $\mathbf{q}$ to find the new position $\mathbf{p}'$. This keeps the same height above the ground during the step.
+
+\begin{equation}
+    \begin{aligned}
+        \mathbf{q} &= \mathbf{p} + \Delta\mathbf{p},\\
+        r &= \lVert\mathbf{p}-\mathbf{c}\rVert,\\
+        \mathbf{p}' &= \mathbf{c}
+          + r\,\frac{\mathbf{q}-\mathbf{c}}{\lVert\mathbf{q}-\mathbf{c}\rVert}.
+    \end{aligned}
+\end{equation}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{assets/image-20261213172432421.png}
+    \caption{A step along the tangent plane followed by a move back to radius $r$.}
+    \label{fig:movement}
+\end{figure}
+
+The code below calculates the step and finds the new position at the old radius.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/Player.cpp
+// Function: Player::moveOnSurface
+// Take a step from p to q along the tangent plane.
+const Vec3 movementDir =
+    (forward_ * forwardInput + right * rightInput).normalize();
+const Vec3 movementOffset = movementDir * (walkSpeed * dt);
+// Get the offset from the center c to the player p.
+const Vec3 previousOffsetDir = position_ - surfaceCenter_;
+// Add the step to get the offset from c to q.
+const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
+// Move q back to the original distance from the center.
+const Vec3 nextPos =
+    surfaceCenter_ + currentOffsetDir.normalize() * previousOffsetDir.length();
+\end{lstlisting}
+
+After the move, the game updates the up direction. It then adjusts the player's forward and right directions so they lie along the new tangent plane.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/Player.cpp
+// Function: Player::alignTangentFrame
+// Point up away from the planet's center.
+up_ = (position_ - surfaceCenter_).normalize();
+// Keep forward and right along the tangent plane.
+forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize();
+bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
+\end{lstlisting}
+
+\subsubsection{Collision Detection and Response}
+
+Before moving the player, the game checks for obstacles at the target position. It uses an oriented bounding box (OBB), which can turn with the object it covers.
+
+Trees, rabbits, and the T-Rex use the \texttt{collider} field. The game finds the smallest and largest vertex coordinates on each model axis to build a local box. It then uses the object's world matrix to place, rotate, and scale the box. The gameplay scene stores each world box in its obstacle list. Figure~\ref{fig:trex-box} shows the T-Rex box from an earlier debug view.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/SceneRenderer.cpp
+// Function: SceneRenderer::addObject
+// Use the world matrix to move, turn, and scale the box.
+if (desc.hasCollider)
+    worldBounds = Alder::OBB::fromBounds(
+        batch->item.mesh.localBounds(), world);
+\end{lstlisting}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{assets/image-20261213230734663.png}
+    \caption{An earlier debug view of the T-Rex collision box.}
+    \label{fig:trex-box}
+\end{figure}
+
+The game uses the separating axis test (SAT) to check two boxes. For each test direction, it marks the range that each box covers along a line. If the ranges are apart, the boxes do not overlap. Figure~\ref{fig:sat} shows one test. The game checks the three axes of each box. It also takes the cross products of pairs of axes, which gives up to nine more directions to test.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.83\textwidth]{assets/obb-sat-projection.png}
+    \caption{The ranges of boxes A and B are apart along the test axis.}
+    \label{fig:sat}
+\end{figure*}
+
+The next excerpt compares the distance between the box centers with how far the two boxes extend along the test axis. The game treats ranges that only touch as separate.
+
+\begin{lstlisting}[style=ReportCode]
+// File: src/model/OBB.cpp
+// Function: Alder::OBB::overlaps
+
+const Vec3 offset = other.center - center;
+const auto separates = [&](const Vec3 &axis)
 {
-   std::cout << "Games Engineering";
+    // Measure how far apart the box centers are along this axis.
+    const float distance = std::abs(Dot(offset, axis));
+    // Treat gaps and touching edges as separate.
+    return distance >= projectionRadius(axis) + other.projectionRadius(axis);
+};
+\end{lstlisting}
+
+The game places a player box at the target position, with its up axis pointing away from the planet's center. It checks the box against each obstacle. A blocked step is canceled. A collision while jumping stops the vertical motion. If the player was falling at the time, the game also marks them as grounded.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/Player.cpp
+// Function: Player::isBlocked
+// Build a box where the player would move.
+const Alder::OBB bounds{
+    center, {playerRadius, halfHeight, playerRadius},
+    {right, up, forward}};
+// Return true as soon as the player box overlaps an obstacle.
+for (const auto &obstacle : obstacles)
+{
+    if (bounds.overlaps(obstacle))
+        return true;
 }
+return false;
+\end{lstlisting}
+
+\subsubsection{Skeletal Animation and Player Interaction}
+
+The T-Rex roars when the player walks nearby. The game picks an animation from the player's position, then applies that pose to the mesh. Figure~\ref{fig:animation} shows how the work is split between the CPU and GPU.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{reportflow}{51}
+        \put(24,42){\reportnode{28}{Player position}}
+        \put(2,28){\reportnode{30}{Idle or roar\\and play time}}
+        \put(44,28){\reportnode{30}{Skeleton and\\keyframes}}
+        \put(2,14){\reportnode{30}{CPU builds\\bone matrices}}
+        \put(44,14){\reportnode{30}{Bone IDs\\and weights}}
+        \put(18,0){\reportnode{40}{GPU moves the vertices}}
+        \put(30,42){\vector(-3,-1){15}}
+        \put(17,28){\vector(0,-1){5}}
+        \put(44,28){\vector(-3,-1){15}}
+        \put(17,14){\vector(2,-1){10}}
+        \put(59,14){\vector(-2,-1){10}}
+    \end{reportflow}
+    \caption{The CPU builds the pose and the GPU applies it to the mesh.}
+    \label{fig:animation}
+\end{figure}
+
+\paragraph{Load the model and animation.}
+The loader reads the mesh, skeleton, and animation keyframes from \texttt{TRex.gem}. Each bone stores its parent. Each vertex holds four bone IDs and weights that add up to 1. The mesh goes to the GPU, while the CPU keeps the keyframes.
+
+\paragraph{Choose an animation.}
+The game sends the player's eye position to the character each frame. When the player enters the range of 10 units, the T-Rex switches from idle to roar. It returns to idle when the roar ends. The roar plays once per entry and each new clip starts from the beginning.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/AnimatedCharacter.cpp
+// Function: AnimatedCharacter::update
+// Check whether the player is within range.
+const bool playerNear = (playerPos - pos_).lengthSquared()
+    < kRoarDistance * kRoarDistance;
+// Pick the clip and update its play time.
+animation_.update(dt, playerNear, roarDuration_);
+// Use the selected clip and time to build the pose.
+model_.samplePose(animation_.clip(), animation_.time());
+\end{lstlisting}
+
+\paragraph{Build the pose on the CPU.}
+The CPU uses the clip time to find two nearby keyframes and a blend amount. It blends the bone positions and scales with linear interpolation. It uses quaternion SLERP to turn each bone smoothly from one rotation to the next. The CPU calculates the parent bone before its children, so the children follow the parent's motion. It combines each bone's current transform with its inverse bind transform to get the skinning matrix $M_i$.
+
+\begin{lstlisting}[style=ReportCode]
+// File: src/model/AnimatedModel.cpp
+// Function: Alder::AnimatedModel::samplePose
+// Turn play time into a frame number.
+const float frame = std::fmod(time * clip.ticksPerSecond,
+                              static_cast<float>(frameCount));
+const auto frameIndex = static_cast<std::size_t>(frame);
+// Use the fraction between frames to blend their poses.
+const float blend = frame - static_cast<float>(frameIndex);
+const auto nextIndex = frameIndex + 1 < frameCount ? frameIndex + 1 : frameIndex;
+\end{lstlisting}
+
+\paragraph{Apply the pose on the GPU.}
+The material sends the bone matrices, world matrix, and view-projection matrix to the vertex shader. The shader uses the bone IDs to find the four matrices for each vertex. It blends the matrices with the four weights $w_i$ to move the original vertex $\mathbf{p}$.
+
+\begin{equation}
+    \mathbf{p}_{\mathrm{skin}} = \sum_{i=1}^{4} w_i M_i \mathbf{p}.
+\end{equation}
+
+The shader then maps the skinned vertex into world and clip space. It also updates the normal for lighting.
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/lit_animated_vs.txt
+// Function: VS
+// Blend the four bone transforms for this vertex.
+float4x4 skin = bones[input.BoneIds.x] * input.BoneWeights.x;
+skin += bones[input.BoneIds.y] * input.BoneWeights.y;
+skin += bones[input.BoneIds.z] * input.BoneWeights.z;
+skin += bones[input.BoneIds.w] * input.BoneWeights.w;
+// Apply the bone, world, and camera transforms in order.
+const float4 worldPos =
+    mul(world, mul(skin, float4(input.Pos, 1.0f)));
+output.Pos = mul(viewProj, worldPos);
+\end{lstlisting}
+
+\subsection{Rendering}
+
+The renderer places objects on screen, calculates their color, and uses depth to decide which surfaces are visible. Grass, the Moon, and the sky have extra shader steps.
+
+\subsubsection{Texturing and Lighting}
+
+The vertex shader moves a local vertex into the scene with the world matrix $W$. It then applies the view matrix $V$ and the projection matrix $P$ to get the clip-space position.
+
+\begin{equation}
+    \mathbf{p}_{\mathrm{clip}} = P V W \mathbf{p}_{\mathrm{local}}.
+\end{equation}
+
+As the GPU draws each triangle, it blends the vertex UVs, positions, and normals across the triangle. The pixel shader uses the UVs to read a base color from the texture. A surface is brighter when its normal $\mathbf{N}$ points toward the Sun. For the Blinn--Phong highlight, the shader uses $\mathbf{H}$, the direction halfway between the light direction $\mathbf{L}$ and the direction to the camera $\mathbf{V}$.
+
+\begin{equation}
+    \mathbf{H} = \operatorname{normalize}(\mathbf{L} + \mathbf{V}).
+\end{equation}
+
+The shader adds direct light, ambient light, and the highlight. The Sun uses a separate shader that multiplies the texture color by a tint.
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/lit_textured_ps.txt
+// Function: PS
+// Read the base color and apply direct and ambient light.
+const float3 albedo =
+    tex.Sample(samplerLinear, input.UV).rgb * tint.rgb;
+const float3 N = normalize(input.Normal);
+const float ndotl = max(dot(N, lightDir), 0.0f);
+const float3 diffuse =
+    (albedo / PI) * (lightColor * ndotl + ambient);
+// Use the half vector to calculate the highlight.
+const float3 V = normalize(cameraPos - input.WorldPos);
+const float3 H = normalize(lightDir + V);
+const float specular = specularStrength
+    * pow(max(dot(N, H), 0.0f), specularPower) * ndotl;
+return float4(diffuse + lightColor * specular, 1.0f);
+\end{lstlisting}
+
+\subsubsection{Opaque Meshes}
+
+Trees and rabbits can hide objects behind them. The depth buffer stores the depth of the closest surface drawn at each pixel. A new surface saves its color and depth only if it is closer to the camera. The pipeline uses \texttt{LESS} for this comparison and writes the color without blending.
+
+\begin{lstlisting}[style=ReportCode]
+// File: includes/pipeline/PSOManager.h
+// Struct: Alder::PSOState
+// Allow only closer surfaces to write their depth.
+D3D12_COMPARISON_FUNC depthFunc =
+    D3D12_COMPARISON_FUNC_LESS;
+bool depthWrite = true;
+// Write the surface color directly.
+BlendMode blendMode = BlendMode::Opaque;
+\end{lstlisting}
+
+\subsubsection{Instanced Rendering}
+
+The level has 28 trees, 15 rabbits, and 720 grass patches. Objects in the same batch share mesh data. Each object has its own world matrix. This allows one draw call per submesh for the whole batch, as shown in Figure~\ref{fig:instancing}.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{reportflow}{51}
+        \put(19,42){\reportnode{38}{Group matching objects}}
+        \put(2,28){\reportnode{30}{Shared mesh}}
+        \put(44,28){\reportnode{30}{One transform\\per object}}
+        \put(19,14){\reportnode{38}{Draw indexed instances}}
+        \put(12,0){\reportnode{52}{Vertex shader places each copy}}
+        \put(30,42){\vector(-3,-1){15}}
+        \put(46,42){\vector(3,-1){15}}
+        \put(17,28){\vector(2,-1){10}}
+        \put(59,28){\vector(-2,-1){10}}
+        \put(38,14){\vector(0,-1){5}}
+    \end{reportflow}
+    \caption{One draw uses a shared mesh and a separate transform for each instance.}
+    \label{fig:instancing}
+\end{figure}
+
+\paragraph{Group the objects.}
+The renderer finds a batch with the same material, model path, and texture path. It creates a batch and loads the mesh if needed. It adds each object's world matrix to the batch. A grass patch also stores its sway phase.
+
+\begin{lstlisting}[style=ReportCode]
+// File: gameplay/SceneRenderer.cpp
+// Function: SceneRenderer::addObject
+// Find or create a batch that shares the mesh and material.
+InstanceBatch *batch = findOrCreateBatch(desc, material);
+if (!batch)
+    return false;
+// Save the world matrix and the grass sway phase.
+batch->instances.push_back({world, isGrass ? nextGrassPhase_++ : 0.0f});
+\end{lstlisting}
+
+\paragraph{Upload the records.}
+At startup, the renderer sends one buffer of instance records per batch to the GPU. It stores the size of each record and the number of records for the draw call.
+
+\begin{lstlisting}[style=ReportCode]
+// File: src/model/Mesh.cpp
+// Function: Alder::StaticMesh::setInstances
+// Send the instance records to the GPU.
+g_pipeline.uploadResource(buffer.Get(), instances.data(), size,
+                          D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+// Save the record size and instance count.
+instanceView_ = {buffer->GetGPUVirtualAddress(), size,
+                 sizeof(MeshInstance)};
+instanceCount_ = static_cast<unsigned int>(instances.size());
+\end{lstlisting}
+
+\paragraph{Draw the batch.}
+The renderer binds the shared vertex buffer to slot 0 and the instance buffer to slot 1. Slot 0 advances per vertex. Slot 1 advances per instance. The index buffer lists the vertices of each triangle. For a tree submesh, one draw call uses an instance count of 28.
+
+\begin{lstlisting}[style=ReportCode]
+// File: src/model/Mesh.cpp
+// Function: Alder::Mesh::draw
+// Bind the vertices and indices shared by the batch.
+g_pipeline.getCommandList()->IASetVertexBuffers(0, 1, &vbView);
+g_pipeline.getCommandList()->IASetIndexBuffer(&ibView);
+// Draw this submesh for every object in the batch.
+g_pipeline.getCommandList()->DrawIndexedInstanced(
+    numMeshIndices, instanceCount, 0, 0, 0);
+\end{lstlisting}
+
+\paragraph{Place each copy.}
+The vertex shader reads four rows, \texttt{WORLD0} through \texttt{WORLD3}, to build the instance's world matrix. Each copy starts with the same local vertices. Its own matrix puts them at the correct place in the scene. The grass shader also reads \texttt{PHASE} so the patches sway at different times.
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/lit_instanced_vs.txt
+// Function: VS
+// Build the world matrix for this instance.
+const float4x4 world = float4x4(input.World0, input.World1,
+                                input.World2, input.World3);
+// Place the shared vertex at this instance's position.
+const float4 worldPos = mul(world, float4(input.Pos, 1.0f));
+\end{lstlisting}
+
+\subsubsection{Normal Mapping}
+
+The Moon uses a normal map to show the shape of craters under sunlight. The sphere mesh keeps its shape. The shader changes the direction used to light each pixel.
+
+The shader converts the RGB values of the normal map from $[0,1]$ to $[-1,1]$. The result $\mathbf{n}_s$ gives a direction relative to the surface. The texture is named \texttt{moon\_normal.png}. To get a direction in world space, the shader combines $\mathbf{n}_s$ with the tangent $\mathbf{T}$, bitangent $\mathbf{B}$, and base normal $\mathbf{N}_0$. Figure~\ref{fig:normalmap} shows the two inputs to this step.
+
+\begin{equation}
+    \begin{aligned}
+        \mathbf{n}_s &= 2\mathbf{rgb} - (1,1,1),\\
+        \mathbf{n}_w &= \operatorname{normalize}\bigl(
+            n_{s,x}\mathbf{T} + n_{s,y}\mathbf{B}
+            + n_{s,z}\mathbf{N}_0\bigr).
+    \end{aligned}
+\end{equation}
+
+\begin{figure}[htbp]
+    \centering
+    \begin{reportflow}{37}
+        \put(2,28){\reportnode{30}{Normal map RGB}}
+        \put(44,28){\reportnode{30}{Vertex tangent\\and normal}}
+        \put(2,14){\reportnode{30}{Tangent-space\\normal}}
+        \put(44,14){\reportnode{30}{World-space\\surface axes}}
+        \put(19,0){\reportnode{38}{World-space normal}}
+        \put(17,28){\vector(0,-1){5}}
+        \put(59,28){\vector(0,-1){5}}
+        \put(17,14){\vector(2,-1){10}}
+        \put(59,14){\vector(-2,-1){10}}
+    \end{reportflow}
+    \caption{The shader combines the normal map sample and the surface axes.}
+    \label{fig:normalmap}
+\end{figure}
+
+The shader makes the tangent perpendicular to the base normal. It then builds the bitangent and uses the three directions to calculate the new normal.
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/lit_normal_ps.txt
+// Function: PS
+// Keep the tangent and bitangent at right angles to the normal.
+const float3 baseN = normalize(input.Normal);
+const float3 T = normalize(input.Tangent.xyz
+    - baseN * dot(baseN, input.Tangent.xyz));
+const float3 B = cross(baseN, T) * input.Tangent.w;
+// Read the normal map and convert its normal to world space.
+const float3 sampleN =
+    normalTex.Sample(samplerLinear, input.UV).rgb * 2.0f - 1.0f;
+const float3 N = normalize(T * sampleN.x + B * sampleN.y
+                         + baseN * sampleN.z);
+\end{lstlisting}
+
+\subsubsection{Grass Wind Animation}
+
+The grass sways in the wind while its roots stay in place. The vertex shader moves each vertex along the local horizontal plane. The factor $1-v$ is zero at the root and one at the tip. The amplitude $A$ sets the sway size, $\omega$ sets the speed, and $\mathbf{d}$ gives the wind direction. The phase $\phi_i$ shifts the sway for grass patch $i$.
+
+\begin{equation}
+    \Delta\mathbf{p}_{xz} =
+        (1-v)A\sin(\omega t + \phi_i)\mathbf{d}.
+\end{equation}
+
+The shader moves the vertex before applying the instance's world matrix.
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/grass_wind_vs.txt
+// Function: VS
+// Give the grass root zero sway.
+const float height = 1.0f - input.UV.y;
+// Give each grass patch its own sway timing.
+const float sway = swayAmp * sin(time * swaySpeed + input.Phase);
+pos.xz += windDir * (height * sway);
+\end{lstlisting}
+
+\subsubsection{Grass Alpha Test}
+
+Each grass patch uses a textured rectangle. The alpha channel tells the shader which parts of the rectangle belong to a leaf. The shader drops fragments with alpha below $0.5$, so the background is visible between the leaves. Fragments that pass can write color and depth. The normal flips on the back face so both sides can be lit.
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/alpha_test_ps.txt
+// Function: PS
+
+const float4 albedo = tex.Sample(samplerLinear, input.UV);
+// Discard fragments with alpha below 0.5.
+if (albedo.a < 0.5f) discard;
+// Flip the normal when viewing the back.
+const float3 N =
+    normalize(frontFace ? input.Normal : -input.Normal);
+\end{lstlisting}
+
+\subsubsection{Sky Sphere}
+
+The sky uses a star texture on a sphere of radius 1. The sky camera uses the player's view direction and leaves out the camera position. The player can turn to see a different part of the sky, while walking does not shift the stars.
+
+The renderer draws the sky after the objects in the scene. The vertex shader sets clip-space $z$ to $w$. After the perspective divide, the sky depth is 1, the farthest depth. The pipeline uses \texttt{LESS\_EQUAL} and turns off depth writes so the sky fills the areas left open by the scene.
+
+\begin{equation}
+    z_{\mathrm{ndc}} = \frac{z_{\mathrm{clip}}}{w_{\mathrm{clip}}} = 1.
+\end{equation}
+
+\begin{lstlisting}[style=ReportCode]
+// File: resources/shaders/skybox_vs.txt
+// Function: VS
+
+const float4 clipPos =
+    mul(skyViewProj, float4(input.Pos, 1.0f));
+// Set z to w so the sky has depth 1.
+output.Pos = clipPos.xyww;
 \end{lstlisting}
 
 \section{Evaluation}
 
-Evaluation goes here
+I tested two walking routes on an RTX 5070 Ti Laptop GPU at $1024 \times 768$ with VSync on. One route crossed an open area. The other crossed an area with more objects. I tested each route three times and recorded five seconds per run.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Route & Avg. FPS & \shortstack[r]{Frame time\\(ms)} & \shortstack[r]{GPU draw time\\(ms)} \\
+        \midrule
+        Open area & 59.95 & 16.68 & 0.16 \\
+        Dense area & 59.92 & 16.69 & 1.08 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Average performance on each route.}
+    \label{tab:performance}
+\end{table}
+
+Table~\ref{tab:performance} shows that the GPU took longer to draw the dense area. Both routes stayed close to the 60 FPS limit set by VSync.
+
+\section{Limitations}
+
+\begin{enumerate}
+    \item \textbf{Scene lighting.} The game lights objects using the direction to the Sun. An object can still receive direct sunlight when a planet is in the way.
+    \item \textbf{Visibility culling.} The renderer sends all objects to the GPU, including those outside the camera view or behind a planet. This adds more work as the scene grows.
+    \item \textbf{Grass appearance.} Each grass patch uses one plane and a texture with transparent parts. The grass looks flat up close or from the side.
+    \item \textbf{Collision detection.} The game checks obstacle boxes one by one. When the player's target position is clear, it checks every box. More obstacles mean more checks.
+    \item \textbf{Moon surface detail.} A normal map changes the lighting to show craters. The sphere keeps its shape, so the Moon's outline stays smooth.
+\end{enumerate}
+
+\section{Reflection}
+
+If I started again, I would group scene objects by location. For collision detection, I would use an octree to find nearby obstacles and check only their collision boxes. For rendering, I would divide each planet's surface into regions and use instancing for the trees and grass in each region. The renderer could then skip whole batches outside the camera view.
+
+I would also let players explore the whole solar system. They could fly a spacecraft to another planet, land, and continue exploring. Each planet would orbit the Sun and spin on its own axis. The target planet's position would depend on when the player leaves. The player would adjust the flight path based on the planet's current position.
 
 \section{Conclusion}
 
-Add a paragraph to say what you did.
-
-% Don't touch this
+Solar System builds a planet scene from a level file. The player can move across the surface, collide with objects, and trigger the T-Rex animation. The renderer uses instancing for repeated objects, a normal map for the Moon, wind animation for the grass, and a sky sphere for the stars.
 
 \printbibliography[title={Bibliography}]
 

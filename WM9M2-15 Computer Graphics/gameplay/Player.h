@@ -32,13 +32,13 @@ private:
     Vec3 position_;
     Vec3 up_ = kWorldUp;
     Vec3 forward_ = kWorldForward;
-    Vec3 bodyRight_ = kWorldRight; // tangent axis for the collider, independent of camera yaw.
+    Vec3 bodyRight_ = kWorldRight; // right direction for the collision box. Looking around does not rotate it.
     // look pitch in radians relative to the tangent plane.
     float pitch_ = 0.0f;
 
     // jump and gravity speed along local up_.
     float radialVelocity_ = 0.0f;
     bool isGrounded_ = false;
-    // previous space-key state for edge-triggered jumping.
+    // remember the previous Space key state to detect a new press.
     bool jumpWasDown_ = false;
 };

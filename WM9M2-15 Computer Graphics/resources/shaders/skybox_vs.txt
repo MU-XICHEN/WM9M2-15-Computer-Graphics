@@ -19,7 +19,7 @@ PS_INPUT VS(VS_INPUT input)
 {
     PS_INPUT output;
     const float4 clipPos = mul(skyViewProj, float4(input.Pos, 1.0f));
-    // z equals w so the skybox lands at depth 1 after division.
+    // set z to w so the skybox has depth 1 after the perspective divide.
     output.Pos = clipPos.xyww;
     output.UV = input.UV;
     return output;

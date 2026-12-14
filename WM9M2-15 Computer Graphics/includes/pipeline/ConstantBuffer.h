@@ -17,15 +17,14 @@ namespace Alder
 
     typedef std::map<std::string, ConstantBufferVariable> ConstantBufferData;
 
-    // Implemented based on ring buffer.
+    // reuse buffer slots in a fixed loop.
     class ConstantBuffer
     {
     public:
         ConstantBuffer() = default;
         virtual ~ConstantBuffer();
 
-        // ConstantBuffer has char* buffer_, so copy constructor and copy assignment are deleted
-        // to make sure that two cb instances do not share the same buffer memory.
+        // prevent copies so two objects cannot own the same buffer.
         ConstantBuffer(const ConstantBuffer &) = delete;
         ConstantBuffer &operator=(const ConstantBuffer &) = delete;
 

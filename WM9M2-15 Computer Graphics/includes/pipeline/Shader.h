@@ -24,7 +24,7 @@ namespace Alder
         explicit Shader(ComPtr<ID3DBlob> bytecode);
 
         ID3DBlob *bytecode() const;
-        // update cb's variables.
+        // update a named value in the constant buffers.
         void updateConstant(const std::string &varName, const void *data);
         void updateTexturePS(const std::string &name, unsigned int heapOffset) const;
         void apply(unsigned int slotBaseIndex);
@@ -34,8 +34,7 @@ namespace Alder
 
     private:
         ComPtr<ID3DBlob> bytecode_;
-        // Note: currently, Shader only support single constant buffer in vector.
-        // Because in loop of apply(), next one will override previous one immediately.
+        // store the constant buffers found in the shader.
         std::vector<ConstantBuffer> constantBuffers_ = {};
         std::map<std::string, unsigned int> textureBindPoints_;
     };

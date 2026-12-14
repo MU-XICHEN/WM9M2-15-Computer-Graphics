@@ -47,15 +47,12 @@ namespace Alder
             if (FAILED(hr))
                 throw std::runtime_error("Failed to reflect resource binding description");
 
-            /**
-             * Currently pipeline only supports `registerCount()` constant buffer slots,
-             * however, if user write a register larger than this in the shader, it will exceed the supported slots.
-             */
+            // reject registers outside the available constant buffer slots.
             if (bindDesc.BindPoint >= registerCount())
                 throw std::runtime_error("Constant buffer register exceeds root signature slot count");
 
             ConstantBuffer buffer;
-            // create a constant buffer which describes the layout of the shader's constant buffer.
+            // store each shader variable's byte offset and size.
             for (unsigned int j = 0; j < cbDesc.Variables; ++j)
             {
                 // iterate each variable in the constant buffer.
@@ -106,22 +103,11 @@ namespace Alder
 
     void Shader::apply(unsigned int slotBaseIndex)
     {
-        /**
-         * Slot controls access to different constant buffers within a frame,
-         * while `cb.next()` controls access to different constant buffers in subsequent frames.
-         */
+        // the root slot selects the shader buffer. cb.next() moves to the next data slot.
         for (auto &cb : constantBuffers_)
         {
             g_pipeline.getCommandList()->SetGraphicsRootConstantBufferView(slotBaseIndex + cb.bindPoint(), cb.getGPUAddress());
-            /**
-             * With double buffering, wait() in beginFrame() waits for frame N-2, not frame N-1.
-             *
-             * This means the GPU may not have finished drawing frame N-1 yet (or read its CB data),
-             * while processing Frame N.
-             *
-             * If frame N writes to the same memory slot, it will overwrite the data for frame N-1.
-             * So we call cb.next() to update offsetIndex_ and move to a new slot.
-             */
+            // use a fresh slot for the next update. The GPU may still be reading this slot.
             cb.next();
         }
     }

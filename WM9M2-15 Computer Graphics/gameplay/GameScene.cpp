@@ -40,7 +40,7 @@ public:
         player_.init(earth->position, earth->radius, kWorldUp, -kWorldRight);
         initCamera(width, height);
 
-        // place level objects on the same surface and collect solid colliders.
+        // place objects on Earth and save their collision boxes.
         renderer_.setObjectSurface(earth->position, earth->radius);
 
         for (const auto &desc : level.objects)
@@ -54,10 +54,6 @@ public:
 
         // skybox
         if (!initSkyBox(level))
-            return false;
-
-        // draw the same boxes used for collision.
-        if (!renderer_.addCollisionBoxes(obstacles_))
             return false;
 
         // set clear color and finish renderer setup.

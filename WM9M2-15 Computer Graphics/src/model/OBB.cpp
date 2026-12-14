@@ -10,7 +10,7 @@ namespace Alder
         const Vec3 localCenter = (localBounds.min + localBounds.max) * 0.5f;
         const Vec3 localHalf = (localBounds.max - localBounds.min) * 0.5f;
 
-        // transform the local axes by the world matrix and extract their scale.
+        // use the world matrix to find how the box axes turn and scale.
         const Vec3 x = world.mulVec(kWorldRight);
         const Vec3 y = world.mulVec(kWorldUp);
         const Vec3 z = world.mulVec(kWorldForward);
@@ -18,7 +18,7 @@ namespace Alder
         // extract the scale of each transformed axis.
         const Vec3 scale(x.length(), y.length(), z.length());
 
-        // generate a OBB box in world space.
+        // build the world-space box with unit axes and scaled half-sizes.
         return {world.mulPoint(localCenter), localHalf * scale, {x / scale.x, y / scale.y, z / scale.z}};
     }
 
@@ -38,7 +38,7 @@ namespace Alder
             return distance >= projectionRadius(axis) + other.projectionRadius(axis);
         };
 
-        // test the six face directions, then the nine pairs of edge directions.
+        // test each box's three axes, then the cross products of pairs of axes.
         for (int i = 0; i < 3; ++i)
         {
             if (separates(axes[i]) || separates(other.axes[i]))
@@ -50,7 +50,7 @@ namespace Alder
             for (const Vec3 &b : other.axes)
             {
                 const Vec3 axis = Cross(a, b);
-                // parallel edges do not supply a separating axis.
+                // skip parallel edges because their cross product is zero.
                 if (axis.lengthSquared() > 1e-8f && separates(axis))
                     return false;
             }

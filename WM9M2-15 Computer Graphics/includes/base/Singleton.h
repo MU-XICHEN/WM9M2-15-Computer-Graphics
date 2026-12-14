@@ -3,13 +3,10 @@
 namespace Alder
 {
     /**
-     * Note:
-     * Derived classed make sure that their constructors and destructors are empty,
-     * and implement startUp() and shutDown() methods to manage their dependency relationships.
+     * keep the constructor and destructor empty.
+     * use startUp() and shutDown() to manage resources in the right order.
      *
-     * For example:
-     * if class B relies on class A, then class A should be started up before class B
-     * and shut down after class B.
+     * if B needs A, start A before B and shut down B before A.
      */
     class Singleton
     {

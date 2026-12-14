@@ -138,7 +138,7 @@ namespace Alder
         const auto &clip = *findClip(clipName);
         const auto frameCount = clip.frames.size();
 
-        // wrap the frame number and use its fractional part for interpolation.
+        // loop the clip and use the fraction between frames to blend the poses.
         const float frame = std::fmod(time * clip.ticksPerSecond, static_cast<float>(frameCount));
         const auto frameIndex = static_cast<std::size_t>(frame);
         const float blend = frame - static_cast<float>(frameIndex);
@@ -146,7 +146,7 @@ namespace Alder
         const auto &currentFrame = clip.frames[frameIndex];
         const auto &nextFrame = clip.frames[nextIndex];
 
-        // build model-space transforms in parent-first order.
+        // calculate each parent's pose before its children's poses.
         const auto &bones = animation_->bones;
         for (std::size_t boneIndex = 0; boneIndex < bones.size(); ++boneIndex)
         {
@@ -158,7 +158,7 @@ namespace Alder
                 boneMatrices_[boneIndex] = local;
         }
 
-        // build skinning matrices after every child has used its parent's pose.
+        // once all poses are ready, build the matrices that move the mesh vertices.
         const Matrix globalInverse = toMatrix(animation_->globalInverse);
         for (std::size_t boneIndex = 0; boneIndex < bones.size(); ++boneIndex)
         {

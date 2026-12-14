@@ -44,7 +44,7 @@ namespace Alder
             return false;
         }
 
-        // query GPU row layout for texture upload.
+        // get the upload size and the byte offset between texture rows.
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint = {};
         UINT numRows = 0;
         UINT64 rowSizeInBytes = 0;
@@ -54,10 +54,10 @@ namespace Alder
         const auto uploadSize = static_cast<unsigned int>(uploadSizeInBytes);
         const auto rowSize = static_cast<std::size_t>(rowSizeInBytes);
         std::vector<unsigned char> uploadData(uploadSize);
-        // copy data from the image to updateData(still in CPU memory)
+        // copy the image rows into the CPU upload buffer.
         for (std::size_t row = 0; row < numRows; ++row)
         {
-            // rowSizeInBytes <= footprint.Footprint.RowPitch(include alignment padding)
+            // copy the pixel bytes and leave room for padding at the end of each row.
             std::memcpy(uploadData.data() + footprint.Offset + row * footprint.Footprint.RowPitch,
                         image.pixels.get() + row * rowSize, rowSize);
         }
@@ -73,9 +73,9 @@ namespace Alder
         srvDesc.Texture2D.MipLevels = textureDesc.MipLevels;
 
         // write srv to the descriptor heap
-        // heapOffset_ will be set in nextCPUHandle() call, and next call will increment it for the next descriptor.
+        // reserve the next descriptor slot and save its index.
         D3D12_CPU_DESCRIPTOR_HANDLE srvHandle = g_pipeline.srvHeap().nextCPUHandle(heapOffset_);
-        // srvHandle points to the memory in the GPU, which means it is a mapped CPU address for the descriptor heap for CPU access.
+        // create the shader resource view at the CPU handle.
         device->CreateShaderResourceView(resource_.Get(), &srvDesc, srvHandle);
 
         return true;

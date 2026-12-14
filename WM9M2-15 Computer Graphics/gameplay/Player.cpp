@@ -22,10 +22,10 @@ void Player::init(const Vec3 &surfaceCenter, float surfaceRadius, const Vec3 &su
     surfaceRadius_ = surfaceRadius;
     eyeHeight_ = eyeHeight;
 
-    // place the eye along the outward surface normal above the planet radius.
+    // place the player's eyes above the surface, away from the center.
     up_ = surfaceUp.normalize();
     position_ = surfaceCenter_ + up_ * (surfaceRadius_ + eyeHeight_);
-    forward_ = (forward - up_ * Dot(forward, up_)).normalize(); // make sure Dot(forward_, up_) == 0
+    forward_ = (forward - up_ * Dot(forward, up_)).normalize(); // keep forward perpendicular to up.
     bodyRight_ = Cross(up_, forward_).normalize();
 
     isGrounded_ = true;
@@ -34,14 +34,13 @@ void Player::init(const Vec3 &surfaceCenter, float surfaceRadius, const Vec3 &su
 
 void Player::update(float dt, const std::vector<Alder::OBB> &obstacles)
 {
-    // This step ensures that the player's forward and up vectors are based on the spherical surface space of the planet,
-    // with up pointing along the surface normal and forward lying in the tangent plane.
+    // turn the view around the up direction at the player's position.
     updateLook();
 
     // update jumping state.
     updateJump();
 
-    // make sure the player moves along the surface of the planet and not through it, or fly off into space.
+    // move along the planet's surface and update the local directions.
     moveOnSurface(dt, obstacles);
 
     alignTangentFrame();
@@ -51,7 +50,7 @@ void Player::update(float dt, const std::vector<Alder::OBB> &obstacles)
 
 Vec3 Player::viewForward() const
 {
-    // tilt the walking heading toward local up_ by the look pitch.
+    // tilt the view up or down from the walking direction.
     return forward_ * std::cos(pitch_) + up_ * std::sin(pitch_);
 }
 
@@ -61,7 +60,7 @@ void Player::updateLook()
     const Quaternion yaw = Quaternion::fromAxisAngle(up_, Alder::g_window.mouseDeltaX() * mouseSensitivity);
     forward_ = yaw.rotate(forward_);
 
-    // client-space y increases downward; keep pitch away from the vertical limits.
+    // mouse y increases downward. Limit how far the player can look up or down.
     pitch_ = std::clamp(pitch_ - Alder::g_window.mouseDeltaY() * mouseSensitivity, -pitchLimit, pitchLimit);
 }
 
@@ -78,7 +77,7 @@ void Player::updateJump()
 
 void Player::moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles)
 {
-    // build the tangent-plane movement basis with the same handedness as Matrix::lookAt.
+    // get the right direction on the surface, using the camera's axis order.
     const Vec3 right = Cross(up_, forward_).normalize();
 
     const float rightInput = static_cast<float>(Alder::g_window.isKeyDown('D') - Alder::g_window.isKeyDown('A'));
@@ -90,12 +89,12 @@ void Player::moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles)
         const Vec3 movementDir = (forward_ * forwardInput + right * rightInput).normalize();
         const Vec3 movementOffset = movementDir * (walkSpeed * dt);
 
-        // previousOffsetDir points from the planet's center to the player's current position
+        // get the offset from the planet's center to the player.
         const Vec3 previousOffsetDir = position_ - surfaceCenter_;
-        // currentOffsetDir is the result of moving the previous offset in the tangent plane by the movement direction.
+        // add the step along the surface to the offset.
         const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
 
-        // restore the length of the offset to previousOffsetDir's length.
+        // keep the player at the same distance from the center.
         const Vec3 nextPos = surfaceCenter_ + currentOffsetDir.normalize() * previousOffsetDir.length();
         if (!isBlocked(nextPos, obstacles))
             position_ = nextPos;
@@ -104,15 +103,15 @@ void Player::moveOnSurface(float dt, const std::vector<Alder::OBB> &obstacles)
 
 void Player::alignTangentFrame()
 {
-    // after moveOnSurface, up_ and forward_ might changed, so synchronize them.
-    up_ = (position_ - surfaceCenter_).normalize();               // make sure up_ points away from the planet's center
-    forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize(); // make sure forward is tangent to the surface
+    // rebuild up, forward, and right at the new position.
+    up_ = (position_ - surfaceCenter_).normalize();               // point up away from the planet's center.
+    forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize(); // keep forward along the surface.
     bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 }
 
 void Player::applyGravity(float dt, const std::vector<Alder::OBB> &obstacles)
 {
-    // the start distance from the planet's surface at eye height.
+    // find the distance from the center when standing on the surface.
     const float surfaceDistance = surfaceRadius_ + eyeHeight_;
     const float currentDistance = (position_ - surfaceCenter_).length();
 
@@ -148,7 +147,7 @@ bool Player::isBlocked(const Vec3 &eyePos, const std::vector<Alder::OBB> &obstac
     const float halfHeight = (eyeHeight_ + playerRadius) * 0.5f;
     const Vec3 center = eyePos - up * (halfHeight - playerRadius);
 
-    // generate the OBB BOX for the player at the new position.
+    // build the player's collision box at the new position.
     const Alder::OBB bounds{center, {playerRadius, halfHeight, playerRadius}, {right, up, forward}};
 
     // check overlap with all obstacles.

@@ -14,7 +14,7 @@
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3dcompiler.lib")
 
-// relavant constants and helper functions for shader slot management
+// constants and helpers for shader slots.
 
 #define CB_VS_SLOT_COUNT 2
 #define CB_PS_SLOT_COUNT 2

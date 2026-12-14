@@ -109,7 +109,7 @@ void Material::apply(const RenderItem &item, const FrameParams &frame) const
         setParams(item, frame);
     }
 
-    // apply advances each shader's constant buffer ring for the next item.
+    // bind the shader constants and move to the next buffer slot.
     vs->apply(CB_VS_SLOT_INDEX);
     ps->apply(CB_PS_SLOT_INDEX);
 }
@@ -207,7 +207,7 @@ SceneRenderer::InstanceBatch *SceneRenderer::findOrCreateBatch(const LevelLoader
 bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::OBB &worldBounds)
 {
     using Type = LevelLoader::LevelObjectType;
-    // all surface objects use yaw around their local radial up.
+    // turn each object around the up direction at its position.
     const Matrix world = desc.surfaceWorldMatrix(surfaceCenter_, surfaceRadius_);
     if (desc.type == Type::Character)
         return addCharacter(desc, world, worldBounds);
@@ -217,7 +217,7 @@ bool SceneRenderer::addObject(const LevelLoader::LevelObjectDesc &desc, Alder::O
 
     // batch grass and static meshes as instances.
     const bool isGrass = desc.type == Type::Grass;
-    // the procedural grass plane has no model bounds.
+    // grass planes have no collision box.
     if (isGrass && desc.hasCollider)
         return false;
 
@@ -270,7 +270,7 @@ bool SceneRenderer::addCollisionBoxes(const std::vector<Alder::OBB> &bounds)
 
 bool SceneRenderer::init()
 {
-    // upload fixed instance data once, then draw batches alongside the other items.
+    // upload instance data once and add the batches to the draw list.
     for (auto &batch : batches_)
     {
         if (!batch.item.mesh.setInstances(batch.instances))

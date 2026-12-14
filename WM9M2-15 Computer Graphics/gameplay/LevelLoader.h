@@ -40,7 +40,7 @@ struct LevelLoader
         std::string texturePath;
         bool hasCollider = false;
 
-        // radial direction from the center of the placement surface.
+        // direction from the planet's center to the object's position.
         Vec3 surfaceDir;
         float height = 0.0f;
         float yaw = 0.0f;

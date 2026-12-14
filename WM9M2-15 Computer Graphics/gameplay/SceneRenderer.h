@@ -50,8 +50,8 @@ struct Material
 struct RenderItem
 {
     Material *material;
-    Alder::StaticMesh mesh; // each submesh carries its own albedo.
-    Vec3 origin; // world origin for individual meshes, shared lighting origin for batches.
+    Alder::StaticMesh mesh; // each submesh has its own base-color texture.
+    Vec3 origin; // mesh position, or the point used to light the whole batch.
     Vec4 tint = {1, 1, 1, 1};
     const Alder::Texture *normal = nullptr;
     std::unique_ptr<AnimatedCharacter> character;

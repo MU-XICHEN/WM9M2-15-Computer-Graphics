@@ -75,7 +75,9 @@
 % Custom title setup
 \pretitle{
     \vspace{-30pt} % Move the entire title section up
-    \HorRule\vspace{10pt} % Horizontal rule before the title
+    \noindent\HorRule\par
+    \vspace{10pt}
+    \centering
     \fontsize{32}{36}\usefont{OT1}{phv}{b}{n}\selectfont % Helvetica
     \color{NavyBlue} % Text colour for the title
 }
@@ -108,7 +110,7 @@
 % Header and footer content
 \fancyhf{}
 \lhead{}
-\chead{\textit{\thetitle}}
+\fancyhead[C]{\textit{\thetitle}}
 \rhead{}
 \lfoot{}
 \cfoot{}
@@ -132,6 +134,9 @@
 	includehead,
 	includefoot,
 }
+
+% Match the header and footer to the text width after setting the margins.
+\setlength{\headwidth}{\textwidth}
 
 % Set column separation
 \setlength{\columnsep}{7mm}

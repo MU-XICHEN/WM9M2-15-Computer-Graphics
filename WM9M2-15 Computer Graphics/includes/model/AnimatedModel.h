@@ -20,14 +20,14 @@ namespace Alder
         ~AnimatedModel();
         bool load(const std::string &filename, const std::string &texturePath);
         float duration(const std::string &clipName) const;
-        // sample a clip validated by duration() after loading the model.
+        // use duration() to check the clip before sampling it.
         void samplePose(const std::string &clipName, float time);
         const Matrix *boneMatrices() const { return boneMatrices_; }
         const AABB &localBounds() const { return localBounds_; }
         void draw(const Shader &pixelShader) const;
 
     private:
-        // matches the vertex shader's bone palette.
+        // same bone order as the vertex shader.
         static constexpr std::size_t kMaxBones = 256;
 
         struct Submesh

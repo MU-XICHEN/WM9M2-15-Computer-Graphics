@@ -27,7 +27,7 @@ float4 PS(PS_INPUT input, bool frontFace : SV_IsFrontFace) : SV_Target0
 
     if (albedo.a < 0.5f) discard;
 
-    // face the normal out on either side of each quad.
+    // flip the normal on the back so both sides can be lit.
     const float3 N = normalize(frontFace ? input.Normal : -input.Normal);
     const float ndotl = max(dot(N, lightDir), 0.0f);
     const float3 diffuse = (albedo.rgb * tint.rgb / PI) * (lightColor * ndotl + ambient);

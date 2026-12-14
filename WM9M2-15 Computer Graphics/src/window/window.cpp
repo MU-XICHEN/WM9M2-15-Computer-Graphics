@@ -52,7 +52,7 @@ namespace Alder
         {
         case WM_SETFOCUS:
         case WM_MOVE:
-            // keep a released cursor free when focus or window geometry changes
+            // keep the cursor free after the player releases it.
             if (g_window.impl_->cursorLocked_)
             {
                 g_window.lockMouse();
@@ -106,11 +106,11 @@ namespace Alder
             return 0;
         case WM_DESTROY:
             g_window.unlockMouse();
-            // destroy business logic or resources associated with the window after the message loop exits, and post quit message here.
+            // post WM_QUIT so the main loop can exit and release the game resources.
             PostQuitMessage(0);
             return 0;
         case WM_NCDESTROY:
-            // This is the final message received before the window is destroyed.
+            // clear the window handle during the final cleanup message.
             // the singleton remains alive after its native window is gone.
             g_window.impl_->hwnd_ = nullptr;
             break;
@@ -174,7 +174,7 @@ namespace Alder
     void Window::unlockMouse()
     {
         ClipCursor(nullptr);
-        // balance cursor visibility only when leaving the locked state
+        // show the cursor again when leaving the locked state.
         if (impl_->cursorLocked_)
         {
             ShowCursor(TRUE);
@@ -268,7 +268,7 @@ namespace Alder
 
         if (impl_->cursorLocked_)
         {
-            // sample the live cursor so queued warp messages cannot introduce reverse deltas
+            // read the current cursor position. Old messages from recentering can report the wrong movement.
             POINT position;
             if (!GetCursorPos(&position))
             {
@@ -306,26 +306,19 @@ namespace Alder
         ZeroMemory(&msg, sizeof(MSG));
 
         bool running = true;
-        // handle window messages from last frame.
-        // PeekMessage returns TRUE/FALSE immediately, unlike GetMessage which blocks until a message is available.
-        // use a while to consume all pending messages in the message queue.
+        // drain queued messages without waiting for a new one.
         while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
         {
             if (msg.message == WM_QUIT)
             {
-                /**
-                 * click close button                                           -> send WM_CLOSE to WindowProc
-                 * process WM_CLOSE in DestroyWindow() (in DefWindowProc)       -> send WM_DESTROY to WindowProc
-                 * WM_DESTROY is sent to WindowProc                             -> PostQuitMessage(0) sends WM_QUIT message
-                 * WM_QUIT message is received here
-                 */
+                // WM_DESTROY posts WM_QUIT. Stop the game loop when it arrives.
                 running = false;
                 break;
             }
 
             // Handle messages.
             TranslateMessage(&msg);
-            DispatchMessage(&msg); // WM_CLOSE will destroy the window in window procedure.
+            DispatchMessage(&msg); // dispatch WM_CLOSE so Windows can destroy the window.
         }
         return running;
     }

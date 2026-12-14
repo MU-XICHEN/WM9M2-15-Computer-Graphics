@@ -19,7 +19,7 @@ namespace Alder
             rb.Transition.StateBefore = first;
             rb.Transition.StateAfter = second;
             rb.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-            // add a barrier command to the commans list.
+            // record a resource state change in the command list.
             commandList->ResourceBarrier(1, &rb);
         }
     };

@@ -55,7 +55,7 @@ bool LevelLoader::load(const std::string &filename, LevelDesc &level)
 // LevelObjectDesc
 Matrix LevelLoader::LevelObjectDesc::surfaceWorldMatrix(const Vec3 &center, float radius) const
 {
-    // build tangent basis on the sphere and combine transform.
+    // build the object's position and orientation on the planet.
     const Vec3 up = surfaceDir.normalize();
     const Vec3 pos = center + up * (radius + height);
 
@@ -103,7 +103,7 @@ namespace
         std::string key;
         readVec3(fields, object.surfaceDir);
 
-        // scale ends surface placement and leaves model and texture to the object parser.
+        // scale is the last placement field. The object parser reads model and texture next.
         while (fields >> key)
         {
             if (key == "scale")
@@ -159,7 +159,7 @@ namespace
         // generate random instances on the sphere.
         for (int i = 0; i < count; ++i)
         {
-            // sample the y component and azimuth uniformly over the sphere.
+            // pick a random y value and angle for an even spread over the sphere.
             const float up = upDist(rng);
             const float theta = angleDist(rng);
             const float r = std::sqrt(1.0f - up * up);

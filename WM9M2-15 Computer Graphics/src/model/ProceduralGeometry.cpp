@@ -18,7 +18,7 @@ namespace Alder
         const float x = width * 0.5f;
         const float z = depth * 0.5f;
         const Vec3 normal = kWorldUp;
-        // v grows along +Z, opposite to the cross product of normal and tangent.
+        // texture v increases along +Z, opposite to normal crossed with tangent.
         const Vec4 tangent(kWorldRight, -1.0f);
         STATIC_VERTEX vertices[] = {
             {{-x, 0, -z}, normal, tangent, 0, 0},
@@ -107,12 +107,12 @@ namespace Alder
             for (int lon = 0; lon <= segments; ++lon)
             {
                 const float u = static_cast<float>(lon) / segments;
-                // repeat the first position and tangent at the UV seam.
+                // reuse the position and tangent where u wraps from 0 to 1.
                 const float phi = lon == segments ? 0.0f : u * 2.0f * pi;
                 const float sinPhi = std::sin(phi);
                 const float cosPhi = std::cos(phi);
                 const Vec3 normal(sinTheta * cosPhi, cosTheta, sinTheta * sinPhi);
-                // tangent follows increasing texture u. cross(normal, tangent) follows increasing texture v.
+                // tangent points toward larger u. The normal crossed with the tangent points toward larger v.
                 const Vec4 tangent(sinPhi, 0, -cosPhi, 1);
                 vertices.push_back({normal * radius, normal, tangent, 1.0f - u, 1.0f - v});
             }
@@ -126,7 +126,7 @@ namespace Alder
                 const unsigned int current = lat * stride + lon;
                 const unsigned int next = current + stride;
 
-                // each polar segment has one triangle because the pole vertices coincide.
+                // use one triangle per segment at the poles, where ring vertices share a position.
                 if (lat != 0)
                     indices.insert(indices.end(), {current, current + 1, next});
                 if (lat != rings - 1)

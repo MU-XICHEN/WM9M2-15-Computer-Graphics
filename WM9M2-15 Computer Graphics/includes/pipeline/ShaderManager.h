@@ -11,9 +11,8 @@ namespace Alder
     class ShaderManagerImpl;
 
     /**
-     * ShaderManager generates cso files while loading shaders.
-     * If the timestamp of the source file is newer than the cached cso file , or the cso file does not exist,
-     * it will recompile the shader.
+     * load compiled shaders from the CSO cache.
+     * recompile when the cache is missing or older than the source.
      */
     class ShaderManager : public Singleton
     {

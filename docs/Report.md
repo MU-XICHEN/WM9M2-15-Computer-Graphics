@@ -65,14 +65,14 @@ $$
 ```cpp
 // File: gameplay/LevelLoader.cpp | Function: LevelLoader::LevelObjectDesc::surfaceWorldMatrix
 
-// Use the outward direction as up and place the object along it.
+// Place the object along its up direction.
 const Vec3 up = surfaceDir.normalize();
 const Vec3 pos = center + up * (radius + height);
 
 // Build the right and forward axes along the surface.
 const Vec3 right = Cross(up, kWorldForward).normalize();
 const Vec3 forward = Cross(right, up);
-// Apply scale and yaw before placing the object in the scene.
+// Scale and turn the object, then place it on the planet.
 return Matrix::fromBasis(right, up, forward, pos) * Matrix::rotationY(yaw) * Matrix::scaling(scale);
 ```
 
@@ -105,7 +105,7 @@ time_ = totalTime;
 player_.update(dt, obstacles_);
 // Update each character using the player's new position.
 renderer_.updateCharacters(dt, player_.eyePosition());
-// Set the camera from the player's eye position, view and up direction.
+// Set where the camera is and where it looks.
 camera_.setPose(player_.eyePosition(), player_.viewForward(), player_.up());
 // Save the view-projection matrix for this frame.
 viewProj_ = camera_.viewProjMatrix();
@@ -134,7 +134,7 @@ $$
 ```cpp
 // File: gameplay/Player.cpp | Function: Player::moveOnSurface
 
-// Calculate the step from p to q along the tangent plane.
+// Take a step from p to q along the tangent plane.
 const Vec3 movementDir = (forward_ * forwardInput + right * rightInput).normalize();
 const Vec3 movementOffset = movementDir * (walkSpeed * dt);
 
@@ -143,7 +143,7 @@ const Vec3 previousOffsetDir = position_ - surfaceCenter_;
 // Add the step to get the offset from c to q.
 const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
 
-// Project q back to the same distance from the center to get p'.
+// Move q back to the original distance from the center.
 const Vec3 nextPos = surfaceCenter_ + currentOffsetDir.normalize() * previousOffsetDir.length();
 ```
 
@@ -182,7 +182,7 @@ bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 ```cpp
 // File: gameplay/SceneRenderer.cpp | Function: SceneRenderer::addObject
 
-// Use the world matrix to position, rotate, and scale the box.
+// Use the world matrix to move, turn, and scale the box.
 if (desc.hasCollider)
     worldBounds = Alder::OBB::fromBounds(batch->item.mesh.localBounds(), world);
 ```
@@ -195,9 +195,9 @@ if (desc.hasCollider)
 const Vec3 offset = other.center - center;
 const auto separates = [&](const Vec3 &axis)
 {
-    // Measure the distance between the box centers along this axis.
+    // Measure how far apart the box centers are along this axis.
     const float distance = std::abs(Dot(offset, axis));
-    // Return true if the two ranges are apart or just touch.
+    // Treat gaps and touching edges as separate.
     return distance >= projectionRadius(axis) + other.projectionRadius(axis);
 };
 ```
@@ -256,7 +256,7 @@ model_.samplePose(animation_.clip(), animation_.time());
 // Turn play time into a frame number.
 const float frame = std::fmod(time * clip.ticksPerSecond, static_cast<float>(frameCount));
 const auto frameIndex = static_cast<std::size_t>(frame);
-// Use the fractional part to blend the two frames.
+// Use the fraction between frames to blend their poses.
 const float blend = frame - static_cast<float>(frameIndex);
 const auto nextIndex = frameIndex + 1 < frameCount ? frameIndex + 1 : frameIndex;
 ```
@@ -361,7 +361,7 @@ InstanceBatch *batch = findOrCreateBatch(desc, material);
 if (!batch)
     return false;
 
-// Store this object's world matrix and, for grass, its sway phase.
+// Save the world matrix and the grass sway phase.
 batch->instances.push_back({world, isGrass ? nextGrassPhase_++ : 0.0f});
 ```
 
@@ -427,12 +427,12 @@ GPU 算出的切线和法线可能不再垂直。下面的代码先让切线 `T`
 ```hlsl
 // File: resources/shaders/lit_normal_ps.txt | Function: PS
 
-// Rebuild the tangent and bitangent so both are perpendicular to the normal.
+// Keep the tangent and bitangent at right angles to the normal.
 const float3 baseN = normalize(input.Normal);
 const float3 T = normalize(input.Tangent.xyz - baseN * dot(baseN, input.Tangent.xyz));
 const float3 B = cross(baseN, T) * input.Tangent.w;
 
-// Read the normal map and turn the sampled normal into a world-space direction.
+// Read the normal map and convert its normal to world space.
 const float3 sampleN = normalTex.Sample(samplerLinear, input.UV).rgb * 2.0f - 1.0f;
 const float3 N = normalize(T * sampleN.x + B * sampleN.y + baseN * sampleN.z);
 ```
@@ -453,7 +453,7 @@ $$
 // Give the grass root zero sway.
 const float height = 1.0f - input.UV.y;
 
-// Use the phase to shift each patch's sway, then move the vertex.
+// Give each grass patch its own sway timing.
 const float sway = swayAmp * sin(time * swaySpeed + input.Phase);
 pos.xz += windDir * (height * sway);
 ```
@@ -493,21 +493,34 @@ $$
 
 const float4 clipPos = mul(skyViewProj, float4(input.Pos, 1.0f));
 
-// Set z to w so the sky appears at the farthest depth.
+// Set z to w so the sky has depth 1.
 output.Pos = clipPos.xyww;
 ```
 
-## 3. 性能评估
+## 3. Performance Evaluation
 
+I tested two walking routes on an RTX 5070 Ti Laptop GPU at 1024 × 768 with VSync on. One route crossed an open area. The other crossed an area with more objects. I tested each route three times and recorded five seconds per run.
 
+| Route | Average FPS | Average frame time | Average GPU draw time |
+|---|---:|---:|---:|
+| Open area | 59.95 | 16.68 ms | 0.16 ms |
+| Dense area | 59.92 | 16.69 ms | 1.08 ms |
 
-## 4. 局限性
+The GPU took longer to draw the dense area. Both routes stayed close to the 60 FPS limit set by VSync.
 
+## 4. Limitations
 
+1. **Scene lighting.** The game lights objects using the direction to the Sun. An object can still receive direct sunlight when a planet is in the way.
+2. **Visibility culling.** The renderer sends all objects to the GPU, including those outside the camera view or behind a planet. This adds more work as the scene grows.
+3. **Grass appearance.** Each grass patch uses one plane and a texture with transparent parts. The grass looks flat up close or from the side.
+4. **Collision detection.** The game checks obstacle boxes one by one. When the player's target position is clear, it checks every box. More obstacles mean more checks.
+5. **Moon surface detail.** A normal map changes the lighting to show craters. The sphere keeps its shape, so the Moon's outline stays smooth.
 
-## 5. 反思
+## 5. Reflection
 
+If I started again, I would group scene objects by location. For collision detection, I would use an octree to find nearby obstacles and check only their collision boxes. For rendering, I would divide each planet's surface into regions and use instancing for the trees and grass in each region. The renderer could then skip whole batches outside the camera view.
 
+I would also let players explore the whole solar system. They could fly a spacecraft to another planet, land, and continue exploring. Each planet would orbit the Sun and spin on its own axis. The target planet's position would depend on when the player leaves. The player would adjust the flight path based on the planet's current position.
 
 ## 6. 结论
 

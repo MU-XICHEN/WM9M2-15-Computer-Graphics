@@ -15,8 +15,7 @@ extern "C"
 
 namespace Alder
 {
-    // PipelineImpl is the implementation class for Pipeline,
-    // making sure that pipeline only exports necessary interfaces to the user.
+    // keep Direct3D objects and setup inside PipelineImpl.
     class PipelineImpl
     {
 
@@ -114,7 +113,7 @@ namespace Alder
             std::vector<ComPtr<IDXGIAdapter1>> adapters;
             ComPtr<IDXGIAdapter1> adapterf;
             int i = 0;
-            // ReleaseAndGetAddressOf makes sure the ComPtr of previous adapter is released before getting the new one.
+            // release the previous adapter before the next EnumAdapters1 call.
             while (factory_->EnumAdapters1(i, adapterf.ReleaseAndGetAddressOf()) != DXGI_ERROR_NOT_FOUND)
             {
                 adapters.push_back(std::move(adapterf));
@@ -158,9 +157,7 @@ namespace Alder
             scDesc.SampleDesc.Quality = 0;
             scDesc.BufferCount = bufferCount_;
             scDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-            // FLIP_DISCARD: discard the contents of the back buffer after presenting.
-            // because ClearRenderTargetView in beginFrame will clear the back buffer anyway,
-            // so contents of last frame's back buffer can be discarded.
+            // FLIP_DISCARD lets DXGI drop the old image. beginFrame clears the buffer before drawing.
             scDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
 
             ComPtr<IDXGISwapChain1> swapchain1;
@@ -249,10 +246,9 @@ namespace Alder
             // allocate depth texture in GPU memory and bind its view.
             D3D12_HEAP_PROPERTIES heapprops = {};
             /**
-             * TYPE_DEFAULT(VRAM): GPU local memory, optimal for GPU access.
-             * TYPE_UPLOAD(RAM): CPU accessible memory, optimal for uploading data to GPU.
-             *  - will copy data from UPLOAD heap to DEFAULT heap for GPU access.
-             * TYPE_READBACK(RAM): CPU accessible memory, optimal for reading data back from GPU.
+             * DEFAULT: GPU memory used for rendering.
+             * UPLOAD: CPU writes data here before copying it to the GPU.
+             * READBACK: the GPU copies data here so the CPU can read it.
              */
             heapprops.Type = D3D12_HEAP_TYPE_DEFAULT;
             heapprops.CreationNodeMask = 1;
@@ -321,7 +317,7 @@ namespace Alder
                 parameter.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
             }
 
-            // give each pixel texture register its own table so SRVs can be bound independently.
+            // give each pixel shader texture its own table so it can be set on its own.
             D3D12_DESCRIPTOR_RANGE srvRanges[SRV_TABLE_SLOT_COUNT] = {};
             for (unsigned i = 0; i < SRV_TABLE_SLOT_COUNT; ++i)
             {
@@ -385,9 +381,8 @@ namespace Alder
                             D3D12_PLACED_SUBRESOURCE_FOOTPRINT *texFootprint = NULL)
         {
             /**
-             * Note:
-             * the state of `dstResource` now is D3D12_RESOURCE_STATE_COPY_DEST(writable),
-             * which is promoted from D3D12_RESOURCE_STATE_COMMON automatically.
+             * the copy needs the destination in COPY_DEST.
+             * a resource in COMMON can enter this state automatically.
              */
 
             resetCommandLists();
@@ -413,10 +408,10 @@ namespace Alder
                                              NULL,
                                              IID_PPV_ARGS(&uploadBuffer));
 
-            // map the upload buffer to current CPU address space, which allows CPU to write data into it.
+            // map the upload buffer so the CPU can fill it.
             void *mappeddata = NULL;
             uploadBuffer->Map(0, NULL, &mappeddata);
-            memcpy(mappeddata, data, size); // write data to the upload buffer by using mapped pointer(mappeddata).
+            memcpy(mappeddata, data, size); // copy the data into the upload buffer.
             uploadBuffer->Unmap(0, NULL);
 
             // add copy commands to the command list.
@@ -441,8 +436,7 @@ namespace Alder
                 getCommandList()->CopyBufferRegion(dstResource, 0, uploadBuffer, 0, size);
             }
 
-            // transition resource's state, eg. to XXX_VERTEX_AND_CONSTANT_BUFFER(read only),
-            // which tells the GPU that the resource is ready for the next usage.
+            // put the resource in the state needed for its next use.
             Barrier::add(dstResource, D3D12_RESOURCE_STATE_COPY_DEST, targetState, getCommandList());
 
             runCommandList();
@@ -475,12 +469,8 @@ namespace Alder
 
         void flushGraphicsQueue()
         {
-            // When exiting(destroying the Pipeline instance), ensure all GPU work is completed before closing the application.
-            // Otherwise, resources like allocator_, backbuffers which are still in use by the GPU
-            // may be released.
-
-            // signal is similar as ExecuteCommandLists which adds a command to the GPU queue.
-            // so what flushGraphicsQueue() does is to add a signal command and wait for its completion.
+            // wait for all queued GPU work before releasing resources.
+            // the GPU reaches this fence after the commands already in the queue.
             graphicsQueueFence_[0].signal(graphicsQueue_.Get());
             graphicsQueueFence_[0].wait();
         }
@@ -488,10 +478,7 @@ namespace Alder
         void beginFrame()
         {
             unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
-            /**
-             * ❗Note:
-             * wait() doesn't wait for N-1 frame's signal, but for the N-2 frame's signal.
-             */
+            // wait for the last frame that used this back buffer.
             graphicsQueueFence_[frameIndex].wait();
             resetCommandLists();
 
@@ -503,14 +490,11 @@ namespace Alder
 
             renderTargetViewHandle.ptr += frameIndex * renderTargetViewDescriptorSize;
 
-            // control the resource state, eg. only readable or writable at a given time.
-            // STATE_PRESENT: only readable.
-            // STATE_RENDER_TARGET: writable.
+            // make the back buffer writable for drawing.
             Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_PRESENT,
                          D3D12_RESOURCE_STATE_RENDER_TARGET, getCommandList());
 
-            // make sure that output results to the correct render/depth targets.
-            // renderTargetViewHandle specifies the corresponding render target in swap chain.
+            // bind the current back buffer and the depth buffer.
             getCommandList()->OMSetRenderTargets(1, &renderTargetViewHandle, FALSE, &dsvHandle_);
 
             getCommandList()->ClearRenderTargetView(renderTargetViewHandle, clearColor_, 0, NULL);
@@ -520,11 +504,11 @@ namespace Alder
         void finishFrame()
         {
             unsigned int frameIndex = swapchain_->GetCurrentBackBufferIndex();
-            // transition the writable buffer to readable state for presentation.
+            // prepare the back buffer for display.
             Barrier::add(backbuffers_[frameIndex].Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT, getCommandList());
             runCommandList();
             graphicsQueueFence_[frameIndex].signal(graphicsQueue_.Get());
-            // first parameter: 1 -> VSync
+            // sync presentation to the display refresh.
             swapchain_->Present(1, 0);
         }
 
@@ -547,7 +531,7 @@ namespace Alder
     void Pipeline::startUp() { impl_ = std::make_unique<PipelineImpl>(); }
     void Pipeline::shutDown() { impl_.reset(); }
 
-    // Use PipelineImpl to wrap details of Direct3D, providing a simplified interface for Pipeline class.
+    // forward these calls to the Direct3D implementation.
     ID3D12Device5 *Pipeline::device() { return impl_->device_.Get(); }
     ID3D12RootSignature *Pipeline::rootSignature() { return impl_->rootSignature_.Get(); }
     DescriptorHeap &Pipeline::srvHeap() { return impl_->srvHeap_; }

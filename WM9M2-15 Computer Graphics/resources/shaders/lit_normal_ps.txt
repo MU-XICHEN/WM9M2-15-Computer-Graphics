@@ -26,7 +26,7 @@ float4 PS(PS_INPUT input) : SV_Target0
 {
     const float PI = 3.14159265f;
     const float3 albedo = tex.Sample(samplerLinear, input.UV).rgb * tint.rgb;
-    // rebuild an orthogonal frame after interpolation.
+    // rebuild the tangent and bitangent so they are perpendicular to the normal.
     const float3 baseN = normalize(input.Normal);
     const float3 T = normalize(input.Tangent.xyz - baseN * dot(baseN, input.Tangent.xyz));
     const float3 B = cross(baseN, T) * input.Tangent.w;

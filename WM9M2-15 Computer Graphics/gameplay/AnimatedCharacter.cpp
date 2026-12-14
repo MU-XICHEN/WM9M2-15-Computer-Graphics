@@ -17,7 +17,7 @@ void AnimationController::update(float dt, bool playerNear, float roarDuration)
         time_ = 0.0f;
     }
 
-    // entering the radius starts one roar, even if the player stays nearby.
+    // roar once when the player enters range.
     if (state_ == State::Idle && playerNear && !playerWasNear_)
     {
         state_ = State::Roar;
@@ -51,7 +51,7 @@ bool AnimatedCharacter::init(const std::string &modelPath, const std::string &te
 
 void AnimatedCharacter::update(float dt, const Vec3 &playerPos)
 {
-    // trigger roar when player is close, then update pose.
+    // check the player's distance and update the animation pose.
     const bool playerNear = (playerPos - pos_).lengthSquared() < kRoarDistance * kRoarDistance;
     animation_.update(dt, playerNear, roarDuration_);
     model_.samplePose(animation_.clip(), animation_.time());

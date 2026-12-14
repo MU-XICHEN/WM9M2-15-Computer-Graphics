@@ -96,12 +96,8 @@ namespace Alder
                 return false;
 
             /**
-             * Note:
-             * make sure the albedo path is relative to the runtime working directory.
-             * For example, model's path is "resources/models/MyModel.gem",
-             * then the albedo texture should be "resources/models/Textures/MyTexture_alb.png"
-             *
-             * This way, `albedoPath` will directly load the correct texture.
+             * texture paths are relative to the working directory.
+             * example: resources/models/Textures/MyTexture_alb.png
              */
             const std::string path = texturePath.empty() ? gemMesh.material.find("albedo").getValue() : texturePath;
             const Texture *albedo = g_texture_manager.load(path);

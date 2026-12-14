@@ -19,11 +19,7 @@ namespace Alder
 namespace
 {
     /**
-     * Prevent mutual dependencies between instances through the singleton pattern.
-     *
-     * Ensure that the initialization of the singleton does not carry resource initialization.
-     *
-     * Resource initialization is uniformly placed in `startUp()`, and destruction is placed in `shutDown()`.
+     * shared services allocate resources in startUp() and release them in shutDown().
      */
     void startUpInstances();
     void gameLoop(GameScene &scene);
@@ -44,7 +40,7 @@ WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShow
 
     int exitCode = EXIT_FAILURE;
 
-    // use a scoped block to ensure GameScene destructs before shutting down instances.
+    // destroy the scene before shutting down the shared services.
     {
         GameScene scene;
         if (scene.init(Alder::g_window.width(), Alder::g_window.height()))
