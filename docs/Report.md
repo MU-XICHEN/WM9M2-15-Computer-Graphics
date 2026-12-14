@@ -18,11 +18,11 @@
 
 #### 2.1.1 关卡文件
 
-关卡支持单独放置物体和批量散布物体。单独放置时，用 `dir` 指定从球心指向物体的方向。
+关卡中的地表物体可以单独放置，也可以批量散布。`dir` 指定从地心指向单个物体的方向。`yaw` 的单位是弧度。树、兔子和霸王龙用 `collider` 开启碰撞，省略时不参与碰撞。草不支持 `collider`。
 
 ```text
 # Place one object
-<类型> dir <x y z> [height <h>] [yaw <角度>] scale <sx sy sz> [资源字段]
+<类型> dir <x y z> [height <h>] [yaw <弧度>] scale <sx sy sz> [资源字段] [collider]
 ```
 
 例如，在 Earth 上放置一只霸王龙。
@@ -35,11 +35,11 @@ character dir -1 3 0 yaw -0.79 scale 0.01 0.01 0.01 model resources/models/TRex.
 
 这条记录把霸王龙放在从球心出发的 `(-1, 3, 0)` 方向上。它绕自己的上轴转动 −0.79 弧度，整体缩小到原尺寸的 0.01 倍。`model` 和 `texture` 指定模型和贴图，`collider` 开启碰撞。
 
-批量摆放时，用 `count` 指定数量，程序在球面上随机生成这些物体的位置。
+批量摆放时，`count` 指定数量。程序均匀随机选取单位方向的 Y 分量和方位角，让球面上面积相同的区域有相同的采样概率。每个物体还会随机绕自己的上轴转动。
 
 ```text
 # Scatter a group of objects
-<类型> count <数量> [seed <整数>] [height <h>] [scale <s>] [资源字段]
+<类型> count <数量> [seed <整数>] [height <h>] [scale <s>] [资源字段] [collider]
 ```
 
 例如，在 Earth 上随机散布草。
@@ -50,11 +50,11 @@ character dir -1 3 0 yaw -0.79 scale 0.01 0.01 0.01 model resources/models/TRex.
 grass count 720 seed 33 scale 1.65 texture resources/textures/grass_albedo.png
 ```
 
-这条记录生成 720 片草。固定 `seed 33` 后，重新加载会得到同样的布局。这批草都放大到 `1.65` 倍，并共用贴图 `grass_albedo.png`。
+这条记录生成 720 片草。固定 `seed 33` 后，在同一版本的程序中重新加载会得到同样的布局。这批草都放大到 `1.65` 倍，并共用贴图 `grass_albedo.png`。
 
 #### 2.1.2 生成场景
 
-读完关卡后，程序要算出物体在 Earth 球面上的位置和朝向。`c` 是球心，`R` 是半径。从球心沿方向 `u` 走 `R + h`，就得到离地高度为 `h` 的位置 `p`。`u` 也是物体自己的向上方向。
+程序先把从地心指向物体的方向归一化，得到单位向量 `u`。设地心为 `c`，地球半径为 `R`，物体离地高度为 `h`。从 `c` 沿 `u` 走 `R + h`，就得到物体原点的世界坐标 `p`。`u` 也是物体的向上方向。
 
 $$
 \mathbf{p}=\mathbf{c}+(R+h)\,\mathbf{u}
@@ -80,7 +80,7 @@ return Matrix::fromBasis(right, up, forward, pos) * Matrix::rotationY(yaw) * Mat
 
 物体摆好后，渲染器要准备网格、贴图和摆放数据，供 GPU 绘制。天体、草和天空球的网格由程序生成，树、兔子和霸王龙的网格从 `.gem` 文件加载。同一张贴图可以重复使用，需要碰撞的物体还会把碰撞盒交给 `GameScene`。
 
-每帧用更新后的相机和角色姿势绘制场景。渲染器依次记录自发光物体、不透明物体、草、天空和碰撞盒的绘制命令。`finishFrame()` 将这些命令交给 GPU，并显示这一帧。
+渲染器每帧依次绘制太阳、不透明物体、草和天空球。`finishFrame()` 将绘制命令提交给 GPU，并显示这一帧。当前关卡使用碰撞盒做检测，正常游戏画面中不显示碰撞盒。
 
 ```mermaid
 flowchart TD
@@ -115,7 +115,7 @@ viewProj_ = camera_.viewProjMatrix();
 
 第一人称相机跟随玩家。玩家在球面上走动时，既要保持离地高度，也要让相机的上方向随脚下的地面变化。沿切线走一步会离球心更远，所以每步都要把位置拉回原来的球心距离。
 
-图中，WASD 让玩家从 `p` 向切线方向走到 `q`。程序沿球心 `c` 指向 `q` 的方向取距离 `r`，得到新位置 `p′`。这样移动前后的离地高度相同。
+图中，`p` 是玩家眼睛的位置。WASD 输入产生切向位移 `Δp`，得到临时位置 `q`。程序从地心 `c` 朝 `q` 移动原来的距离 `r`，得到候选位置 `p′`。这一步保持高度不变，跳跃和重力随后单独更新高度。
 
 $$
 \begin{aligned}
@@ -129,7 +129,7 @@ $$
 
 *图 2　球面移动的切向位移与径向投影。*
 
-`moveOnSurface()` 先算出切向位移，再用移动前到球心的距离算出新位置。
+`moveOnSurface()` 算出候选位置后，只有玩家的碰撞盒与障碍物没有重叠时，才更新位置。
 
 ```cpp
 // File: gameplay/Player.cpp | Function: Player::moveOnSurface
@@ -145,39 +145,30 @@ const Vec3 currentOffsetDir = previousOffsetDir + movementOffset;
 
 // Move q back to the original distance from the center.
 const Vec3 nextPos = surfaceCenter_ + currentOffsetDir.normalize() * previousOffsetDir.length();
+// Move only if the new position is clear.
+if (!isBlocked(nextPos, obstacles))
+    position_ = nextPos;
 ```
 
-位置更新后，`alignTangentFrame()` 用球心指向玩家的新方向作为向上方向，再调整前进方向，让它沿着脚下的切平面。
+`alignTangentFrame()` 用地心指向玩家的方向更新 `up_`，再把行走方向 `forward_` 和碰撞盒的右方向 `bodyRight_` 调整到新的切平面上。
 
 ```cpp
 // File: gameplay/Player.cpp | Function: Player::alignTangentFrame
 
 // Point up away from the planet's center.
-up_ = (position_ - surfaceCenter_).normalize();      
+up_ = (position_ - surfaceCenter_).normalize();
 // Keep forward and right along the tangent plane.
-forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize(); 
+forward_ = (forward_ - up_ * Dot(forward_, up_)).normalize();
 bodyRight_ = (bodyRight_ - up_ * Dot(bodyRight_, up_)).normalize();
 ```
-
-
 
 #### 2.2.2 OBB 碰撞检测与响应
 
 玩家每次移动前，都要判断身体在新位置会不会撞上障碍物。程序用能随物体旋转的有向包围盒（OBB）做这项检查。
 
-树、兔子和霸王龙通过 `collider` 开启碰撞。加载模型时，程序找出各轴最外侧的顶点，用一个盒子包住模型，再让盒子随物体一起移动、转动和缩放。检测时，也在玩家的目标位置放一个盒子，向上方向从球心指向玩家。
+加载模型时，程序找出顶点在模型空间各轴上的最小值和最大值，得到局部包围盒。`OBB::fromBounds()` 用世界矩阵变换盒子的中心和三个轴，得到世界空间中的碰撞盒。`GameScene` 将它存入 `obstacles_`。
 
-<img src="./assets/image-20261213230734663.png" alt="T-Rex collision box" style="zoom:50%;" />
-
-*图 3　霸王龙的碰撞盒。*
-
-碰撞判断使用分离轴定理（SAT）。如图所示，把两个盒子各自占的范围标到同一条线上。只要找到一条线，让两个盒子占的两段分开，就能确定它们没有重叠。程序先检查两个盒子各自的长、宽、高方向，再用两组边的方向做叉乘，得到最多 9 个额外的检查方向。
-
-![Separating axis test](assets/obb-sat-projection.png)
-
-*图 4　两个盒子在同一条线上占的范围之间有空隙。*
-
-`addObject()` 用物体的世界矩阵把盒子放到场景中的正确位置，并让它跟着模型转动。`GameScene` 再把它放进障碍物列表 `obstacles_`。
+下面是 `addObject()` 为树和兔子生成碰撞盒的代码。霸王龙在 `addCharacter()` 中用同样的方法生成一个固定的盒子。播放动画时，盒子不会跟着骨骼变形。
 
 ```cpp
 // File: gameplay/SceneRenderer.cpp | Function: SceneRenderer::addObject
@@ -187,7 +178,17 @@ if (desc.hasCollider)
     worldBounds = Alder::OBB::fromBounds(batch->item.mesh.localBounds(), world);
 ```
 
-图 4 展示的是一次检查。`separates()` 根据两个盒子中心的位置和盒子的大小，判断它们在线上占的两段范围能否分开。如果中间有空隙，或者只在端点相接，`overlaps()` 就返回 `false`。
+<img src="./assets/image-20261213230734663.png" alt="T-Rex collision box" style="zoom:50%;" />
+
+*图 3　早期调试画面中的霸王龙碰撞盒。*
+
+程序用分离轴定理（SAT）判断两个盒子是否重叠。如图 4 所示，把两个盒子各自占的范围标到同一条线上。只要两段范围分开或仅在端点相接，程序就判定没有碰撞。程序先检查两个盒子各自的三个轴，再将两组轴两两叉乘，跳过长度接近零的结果，最多再检查 9 个方向。
+
+![Separating axis test](assets/obb-sat-projection.png)
+
+*图 4　两个盒子在同一条线上占的范围之间有空隙。*
+
+`separates()` 比较两个盒子的中心沿检查方向相隔多远，以及每个盒子从中心向该方向延伸多远。只要有一个方向能把盒子分开，`overlaps()` 就返回 `false`。
 
 ```cpp
 // File: src/model/OBB.cpp | Function: Alder::OBB::overlaps
@@ -202,7 +203,7 @@ const auto separates = [&](const Vec3 &axis)
 };
 ```
 
-`isBlocked()` 用玩家在新位置的盒子逐个检查障碍物。走路被挡住就取消这一步。跳跃被挡住就停止上升，下落被挡住则停止下落，并将玩家标为着地。
+`isBlocked()` 在目标位置生成玩家的碰撞盒，盒子的上轴从地心指向玩家。只要与一个障碍物重叠，就取消这一步。竖直移动受阻时，`applyGravity()` 将竖直速度清零。如果玩家正在下落，还会将玩家标为着地。
 
 ```cpp
 // File: gameplay/Player.cpp | Function: Player::isBlocked
@@ -221,11 +222,11 @@ return false;
 
 #### 2.2.3 骨骼动画与玩家交互
 
-霸王龙会在玩家靠近时吼叫。实现分成两部分：先根据玩家的位置选动画，再把当前的骨骼姿势应用到模型顶点上，让动作显示出来。
+玩家靠近霸王龙时，游戏会播放吼叫动画。CPU 根据距离选择动画并计算骨骼姿势，GPU 再按这个姿势移动模型顶点。
 
 ```mermaid
 flowchart TD
-    A["Player position"] --> B["Idle or roar"]
+    A["Eye position"] --> B["Idle or roar"]
     B --> C["Clip and play time"]
     D["Skeleton and keyframes"] --> E["CPU builds bone matrices"]
     C --> E
@@ -235,7 +236,7 @@ flowchart TD
 
 **加载模型和动画。** 关卡加载 `TRex.gem` 时，`AnimatedModel` 读入网格、骨骼和动画关键帧。骨骼数据记录每根骨骼的父骨骼。每个顶点保存四个骨骼编号和对应权重，权重加起来为 1。网格先上传到 GPU，关键帧留在 CPU 上供每帧取样。
 
-**根据玩家位置切换动作。** 每帧先更新玩家，再把玩家的眼睛位置传给 `AnimatedCharacter::update()`。角色检查玩家是否在 10 个单位内。控制器比较这一帧和上一帧的结果，在玩家刚走进范围时从待机切到吼叫。吼叫播完回到待机，玩家一直待在范围内也只触发一次。切换时播放时间清零，新动画从头开始。
+**根据玩家位置切换动作。** `AnimatedCharacter::update()` 计算玩家眼睛到霸王龙模型原点的距离。如果霸王龙正在待机，且距离刚降到 10 个单位以下，就播放吼叫动画。动画播完后回到待机，玩家留在范围内不会重复触发。
 
 ```cpp
 // File: gameplay/AnimatedCharacter.cpp | Function: AnimatedCharacter::update
@@ -248,7 +249,7 @@ animation_.update(dt, playerNear, roarDuration_);
 model_.samplePose(animation_.clip(), animation_.time());
 ```
 
-**计算这一帧的骨骼姿势。** `samplePose()` 用播放时间找到前后两个关键帧。骨骼的位置和大小用线性插值，朝向用四元数 SLERP 平滑过渡。程序先算父骨骼，再算子骨骼，因此父骨骼转动时，子骨骼也会跟着动。接下来，程序结合模型的绑定姿势算出每根骨骼的蒙皮矩阵 `Mᵢ`，用来把顶点从模型的初始姿势变到当前姿势。
+**计算这一帧的骨骼姿势。** `samplePose()` 用播放时间找到当前帧和下一帧。帧号的小数部分决定两帧各占多少。到最后一帧时，程序沿用这一帧的姿势。
 
 ```cpp
 // File: src/model/AnimatedModel.cpp | Function: Alder::AnimatedModel::samplePose
@@ -261,7 +262,22 @@ const float blend = frame - static_cast<float>(frameIndex);
 const auto nextIndex = frameIndex + 1 < frameCount ? frameIndex + 1 : frameIndex;
 ```
 
-**用 GPU 蒙皮并绘制。** 绘制时，`Material::apply()` 把骨骼矩阵、角色的世界矩阵和相机的观察投影矩阵传给顶点着色器。着色器用 `BoneIds` 找到影响顶点的四根骨骼，再按 `BoneWeights` 混合各骨骼带来的变换。公式里的 `p` 是原顶点，`wᵢ` 是第 `i` 根骨骼的权重。
+骨骼位置和缩放用线性插值，旋转用四元数 `slerp()`。程序先算父骨骼，再把父骨骼的变换乘以子骨骼的局部变换。最后，程序将每根骨骼的当前变换依次乘以逆绑定矩阵和模型的全局逆矩阵，得到蒙皮矩阵 `Mᵢ`。
+
+```cpp
+// File: src/model/AnimatedModel.cpp | Function: Alder::AnimatedModel::samplePose
+
+// Build one skinning matrix per bone.
+const Matrix globalInverse = toMatrix(animation_->globalInverse);
+for (std::size_t boneIndex = 0; boneIndex < bones.size(); ++boneIndex)
+{
+    const Matrix inverseBind = toMatrix(bones[boneIndex].offset);
+    boneMatrices_[boneIndex] =
+        boneMatrices_[boneIndex] * inverseBind * globalInverse;
+}
+```
+
+**用 GPU 蒙皮并绘制。** `Material::apply()` 把骨骼矩阵、角色的世界矩阵和相机的观察投影矩阵传给顶点着色器。着色器按 `BoneIds` 取出四个矩阵，再按 `BoneWeights` 加权求和。公式中，`p` 是原顶点的齐次坐标 `(x, y, z, 1)`，`Mᵢ` 和 `wᵢ` 是第 `i` 个编号对应的矩阵和权重。
 
 $$
 \mathbf{p}_{\mathrm{skin}} = \sum_{i=1}^{4} w_i\,M_i\,\mathbf{p}
@@ -290,13 +306,15 @@ output.Pos = mul(viewProj, worldPos);
 
 #### 2.3.1 纹理与光照
 
-绘制带纹理的物体时，先确定它画在屏幕哪里，再结合贴图和阳光算出颜色。顶点着色器先用世界矩阵 `W` 把顶点放到场景里，再用观察矩阵 `V` 和投影矩阵 `P` 算出裁剪空间坐标。GPU 把三角形铺到屏幕上，并根据三角形的三个顶点算出每个片元的贴图坐标、世界位置和表面朝向。
+以树和兔子为例，顶点着色器用世界矩阵 `W` 把局部顶点变换到世界空间。相机把投影矩阵 `P` 和观察矩阵 `V` 相乘，得到 `viewProj`。着色器再用它把世界坐标变换到裁剪空间。
 
 $$
 \mathbf{p}_{\mathrm{clip}} = P\,V\,W\,\mathbf{p}_{\mathrm{local}}
 $$
 
-像素着色器用贴图坐标 UV 读取底色。漫反射取决于表面朝向 `N` 和太阳方向 `L` 的夹角，越朝向太阳就越亮。Blinn–Phong 高光使用半程向量 `H`，它是光照方向 `L` 和指向相机的方向 `V` 之间的中间方向。
+GPU 在三角形内插值得到每个片元的贴图坐标、世界位置和法线。像素着色器用贴图坐标 UV 读取底色。漫反射取决于法线 `N` 与光照方向 `L` 的夹角。`setLighting()` 从物体原点指向太阳来计算 `L`。树、兔子和草按批次共用从地心指向太阳的方向。
+
+Blinn–Phong 高光使用半程向量 `H`。它是 `L` 与片元指向相机的单位向量 `V` 相加后归一化的结果。
 
 $$
 \mathbf{H} = \operatorname{normalize}(\mathbf{L}+\mathbf{V})
@@ -307,6 +325,7 @@ $$
 ```hlsl
 // File: resources/shaders/lit_textured_ps.txt | Function: PS
 
+const float PI = 3.14159265f;
 // Read the base color and apply direct and ambient light.
 const float3 albedo = tex.Sample(samplerLinear, input.UV).rgb * tint.rgb;
 const float3 N = normalize(input.Normal);
@@ -361,6 +380,7 @@ InstanceBatch *batch = findOrCreateBatch(desc, material);
 if (!batch)
     return false;
 
+// Collider setup is omitted here.
 // Save the world matrix and the grass sway phase.
 batch->instances.push_back({world, isGrass ? nextGrassPhase_++ : 0.0f});
 ```
@@ -405,7 +425,13 @@ const float4 worldPos = mul(world, float4(input.Pos, 1.0f));
 
 #### 2.3.4 法线贴图
 
-月面要表现陨石坑的凹凸，所以项目用 `moon_normal.png` 改变各点受光时的表面朝向。球体保持原来的形状，明暗变化让月面看起来有起伏。贴图的 RGB 从 `[0, 1]` 转成 `[−1, 1]`，得到方向 `nₛ`。这个方向是相对月面描述的。程序用贴着月面的两个方向 `T`、`B` 和原始法线 `N₀`，把它换成世界空间中的方向，再计算阳光照射。
+月球使用 `moon_normal.png` 改变每个像素计算光照时使用的法线。图 5 中，陨石坑边缘的明暗变化让月面看起来有起伏，球体网格仍保持原来的形状。
+
+![Moon craters lit using a normal map](assets/image-moon-normal-mapping.png)
+
+*图 5　月球表面的法线贴图效果。*
+
+着色器把贴图的 RGB 从 `[0, 1]` 转成 `[−1, 1]`，得到相对月面的方向 `nₛ`。再用沿月面的两个方向 `T`、`B` 和原始法线 `N₀`，将它转换为世界空间中的法线。
 
 $$
 \begin{aligned}
@@ -439,16 +465,20 @@ const float3 N = normalize(T * sampleN.x + B * sampleN.y + baseN * sampleN.z);
 
 #### 2.3.5 草的顶点着色器动画
 
-草需要随风摆动，同时草根要留在地面上。顶点着色器沿局部水平方向移动草叶的顶点。草根的摆动比例是 0，草尖的比例是 1。`A` 控制摆多大，`ω` 控制摆多快，`d` 是风向，`φᵢ` 让每片草的摆动错开。
+草由一个矩形绘制。顶点着色器先将矩形竖起，再沿局部 XZ 平面移动顶部的两个顶点。`v` 是纹理坐标 `UV.y`，底边为 1，顶边为 0，所以 `1 - v` 让底边保持不动。`A` 表示摆幅，`ω` 控制摆动速度，`t` 是时间，`d` 是风向，`φᵢ` 让各片草的摆动错开。
 
 $$
 \Delta\mathbf{p}_{xz} = (1-v)\,A\sin(\omega t+\phi_i)\,\mathbf{d}
 $$
 
-顶点着色器先按草叶上的高度算出该点要移多远，再沿风向移动它。随后用世界矩阵把这片草放到球面上。
+下面的代码计算局部坐标中的偏移。着色器随后用实例的世界矩阵把草放到球面上。
 
 ```hlsl
 // File: resources/shaders/grass_wind_vs.txt | Function: VS
+
+// Stand the plane upright before applying the wind.
+float3 pos = float3(input.Pos.x, 0.5f - input.Pos.z, input.Pos.y);
+const float3 normal = float3(input.Normal.x, -input.Normal.z, input.Normal.y);
 
 // Give the grass root zero sway.
 const float height = 1.0f - input.UV.y;
@@ -478,7 +508,13 @@ const float3 N = normalize(frontFace ? input.Normal : -input.Normal);
 
 #### 2.3.7 天空球
 
-天空球让星空始终看起来在远处。程序把星空贴图画在半径为 1 的球上，绘制时只使用相机的朝向。玩家走动时星空不会跟着平移，转动视线时则能看到天空的不同部分。
+程序把星空贴图 `skybox_stars.jpg` 绘制在半径为 1 的球上。如图 6 所示，星星和银河来自同一张贴图，太阳和月球则是单独绘制的球体。
+
+<img src="assets/image-skybox.png" alt="Star field behind the Sun and Moon" style="zoom:50%;" />
+
+*图 6　太阳和月球背后的星空。*
+
+`skyViewProjMatrix()` 把视点设在原点，保留相机的朝向和投影。相机平移不会使星空产生视差。玩家沿球面行走时，视线和向上方向仍会随地面改变，看到的星空也会随之转动。
 
 天空最后绘制。图形管线用 `z / w` 算深度，所以让 `z` 等于 `w`，就能把天空放在深度为 1 的最远处。绘制时用 `LESS_EQUAL` 并关闭深度写入，让天空只出现在场景没有覆盖的地方。
 
@@ -499,28 +535,28 @@ output.Pos = clipPos.xyww;
 
 ## 3. Performance Evaluation
 
-I tested two walking routes on an RTX 5070 Ti Laptop GPU at 1024 × 768 with VSync on. One route crossed an open area. The other crossed an area with more objects. I tested each route three times and recorded five seconds per run.
+I used a test build to run two scripted walks in the same level. One route crossed an open area. The other passed more objects. I ran each route three times on an RTX 5070 Ti Laptop GPU at 1024 × 768 with VSync on. Each run had a two-second warm-up and five seconds of recording.
 
 | Route | Average FPS | Average frame time | Average GPU draw time |
 |---|---:|---:|---:|
 | Open area | 59.95 | 16.68 ms | 0.16 ms |
 | Dense area | 59.92 | 16.69 ms | 1.08 ms |
 
-The GPU took longer to draw the dense area. Both routes stayed close to the 60 FPS limit set by VSync.
+Both routes averaged about 60 FPS with VSync on. The dense area took more GPU time per frame.
 
 ## 4. Limitations
 
-1. **Scene lighting.** The game lights objects using the direction to the Sun. An object can still receive direct sunlight when a planet is in the way.
-2. **Visibility culling.** The renderer sends all objects to the GPU, including those outside the camera view or behind a planet. This adds more work as the scene grows.
-3. **Grass appearance.** Each grass patch uses one plane and a texture with transparent parts. The grass looks flat up close or from the side.
-4. **Collision detection.** The game checks obstacle boxes one by one. When the player's target position is clear, it checks every box. More obstacles mean more checks.
-5. **Moon surface detail.** A normal map changes the lighting to show craters. The sphere keeps its shape, so the Moon's outline stays smooth.
+1. **Scene lighting.** Objects can receive direct sunlight even when a planet blocks the Sun.
+2. **Visibility culling.** The GPU still processes objects outside the view or behind a planet.
+3. **Grass appearance.** Each patch uses one textured plane. It looks flat up close or from the side.
+4. **Collision detection.** The game checks boxes one by one. A clear step requires testing every obstacle.
+5. **Moon surface detail.** The craters affect lighting only. The Moon's outline stays smooth.
 
 ## 5. Reflection
 
 If I started again, I would group scene objects by location. For collision detection, I would use an octree to find nearby obstacles and check only their collision boxes. For rendering, I would divide each planet's surface into regions and use instancing for the trees and grass in each region. The renderer could then skip whole batches outside the camera view.
 
-I would also let players explore the whole solar system. They could fly a spacecraft to another planet, land, and continue exploring. Each planet would orbit the Sun and spin on its own axis. The target planet's position would depend on when the player leaves. The player would adjust the flight path based on the planet's current position.
+I would also let players fly to other planets and explore them on foot. Each planet would orbit the Sun and spin on its own axis. The target planet's position would depend on the departure time, so players would need to adjust their flight path.
 
 ## 6. 结论
 
